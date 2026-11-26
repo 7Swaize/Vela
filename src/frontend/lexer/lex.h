@@ -10,15 +10,15 @@
 namespace vela::lex {
     class Lexer {
     public:
-        explicit Lexer(const shared::FileSourceBuffer<backend::SimdWord> &src) : m_src(src) { }
+        explicit Lexer(shared::FileSourceBuffer<backend::SimdWord> &src) : m_src(src) { }
 
         std::vector<Token> lex() const;
         std::vector<Token> lex_subset(LexPos start, LexPos end) const;
 
-        const shared::FileSourceBuffer<backend::SimdWord> &src() const noexcept { return m_src; }
+        shared::FileSourceBuffer<backend::SimdWord> &src() const noexcept { return m_src; }
 
     private:
-        const shared::FileSourceBuffer<backend::SimdWord>& m_src;
+        shared::FileSourceBuffer<backend::SimdWord>& m_src;
     };
 } // namespace vela::lex
 

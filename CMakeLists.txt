@@ -106,6 +106,9 @@ add_library(vela_lexer STATIC
     src/frontend/lexer/backend/block.h
     src/frontend/lexer/backend/neon.h
     src/frontend/lexer/backend/select.h
+
+    src/frontend/lexer/green/green_lex.cc
+    src/frontend/lexer/green/green_lex.h
 )
 target_include_directories(vela_lexer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend/lexer)
 target_link_libraries(vela_lexer
