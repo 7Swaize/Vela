@@ -129,7 +129,7 @@ namespace {
     }
 
     TokenVec inv_real(const std::string_view src) {
-        const auto buffer = vela::shared::FileSourceBuffer<backend::SimdWord>::from_string(src, kBufferCreationConfig);
+        auto buffer = vela::shared::FileSourceBuffer<backend::SimdWord>::from_string(src, kBufferCreationConfig);
         const Lexer lexer{buffer};
         return lexer.lex();
     }
