@@ -12,6 +12,7 @@
 #include "green_node_fwds.h"
 #include "frontend/diagnostic.h"
 #include "shared/preprocessor.h"
+#include "shared/string_intern.h"
 
 namespace vela::parse {
     enum class NodeKind : uint16_t {
@@ -271,15 +272,15 @@ namespace vela::parse {
     class GreenToken final : public GreenNode {
     public:
         GreenToken(NodeKind kind,
-                   std::string_view text,
+                   shared::InternedString m_internedText,
                    GreenRef<const GreenNode> leading = nullptr,
                    GreenRef<const GreenNode> trailing = nullptr,
                    std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNode(kind, std::move(diagnostics)), m_text(text),
+            : GreenNode(kind, std::move(diagnostics)), m_internedText(m_internedText),
               m_leading(std::move(leading)), m_trailing(std::move(trailing))
         {
             setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::IsNotMissing | NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
-            setFullWidth(static_cast<NodePos>(text.size()));
+            setFullWidth(static_cast<NodePos>(m_internedText.size));
 
             if (m_leading != nullptr) {
                 adjustFlagsAndWidth(m_leading.get());
@@ -290,7 +291,7 @@ namespace vela::parse {
             }
         }
 
-        std::string_view text() const { return m_text; }
+        shared::InternedString internedText() const { return m_internedText; }
         const GreenNode *leading() const { return m_leading.get(); }
         const GreenNode *trailing() const { return m_trailing.get(); }
 
@@ -309,7 +310,7 @@ namespace vela::parse {
         }
 
     private:
-        std::string_view m_text;
+        shared::InternedString m_internedText;
         GreenRef<const GreenNode> m_leading;
         GreenRef<const GreenNode> m_trailing;
     };

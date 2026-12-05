@@ -10,6 +10,7 @@
 #include <type_traits>
 
 #include "syntax_node_fwds.h"
+#include "syntax_tree.h"
 #include "frontend/diagnostic.h"
 #include "green/green_node.h"
 #include "shared/helpers.h"
@@ -62,6 +63,8 @@ namespace vela::parse {
         int slotCount() const { return m_green->slotCount(); }
         const SyntaxElement *child(const int i) const { return at(i); }
 
+        const SyntaxTree *syntaxTree() const { return m_syntaxTree; }
+
         const SyntaxToken *findToken(const NodePos start) const {
             return findTokenH(this, start);
         }
@@ -102,7 +105,18 @@ namespace vela::parse {
             : SyntaxElement(green, parent, position, index) { }
 
         const GreenToken *token() const { return static_cast<const GreenToken *>(m_green); }
-        std::string_view text() const { return token()->text(); }
+
+        std::string_view text() const {
+            return syntaxTree()->interner()->resolve(
+                static_cast<const GreenToken *>(m_green)->internedText()
+            );
+        }
+
+    private:
+        const SyntaxTree *syntaxTree() const noexcept {
+            assert(m_parent != nullptr && "a parent should always exist");
+            return m_parent->syntaxTree();
+        }
     };
 
     struct SyntaxTrivia {

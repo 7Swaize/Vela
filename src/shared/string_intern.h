@@ -11,6 +11,9 @@ namespace vela::shared {
     struct InternedString {
         int id;
 
+        // TODO: I really want to remove this size variable, since it is only used for setting the full width of the GreenToken.
+        int size;
+
         auto operator<=>(const InternedString &a) const noexcept = default;
     };
 
@@ -36,7 +39,10 @@ namespace vela::shared {
                 return it->second;
             }
 
-            InternedString id{static_cast<int>(m_cache.size())};
+            InternedString id {
+                .id = static_cast<int>(m_cache.size()),
+                .size = static_cast<int>(str.size())
+            };
             m_cache.emplace_back(str);
             m_map.emplace(m_cache.back(), id);
 
