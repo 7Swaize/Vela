@@ -220,13 +220,13 @@ namespace vela::parse {
 
         const_iterator begin() const {
             return m_node == nullptr
-                ? const_iterator(nullptr)
+                ? const_iterator()
                 : const_iterator(m_node, 0);
         }
 
         const_iterator end() const {
             return m_node == nullptr
-                ? const_iterator(nullptr)
+                ? const_iterator()
                 : const_iterator(m_node, m_node->count());
         }
 
@@ -290,13 +290,13 @@ namespace vela::parse {
 
         const_iterator begin() const {
             return m_node == nullptr
-                ? const_iterator(nullptr)
+                ? const_iterator()
                 : const_iterator(m_node, 0);
         }
 
         const_iterator end() const {
             return m_node == nullptr
-                ? const_iterator(nullptr)
+                ? const_iterator()
                 : const_iterator(m_node, m_node->count());
         }
 
