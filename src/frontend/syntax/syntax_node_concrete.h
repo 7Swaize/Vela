@@ -303,6 +303,376 @@ namespace vela::parse {
         VELA_SYNTAX_NODE_CTOR(StructDeclarationSyntax, TypeDeclarationSyntax);
     };
 
+    // Every place that binds a type ('$T') holds a TypeVariableSyntax in its type slot. Value binders
+    // ('int N') hold their type there and their name in a separate identifier slot.
+
+    // ( type | bitwise_or ) — a trailing '...' wraps the value in a PackExpansionSyntax.
+    // Types derive from ExpressionSyntax, so both shapes are an ExpressionSyntax.
+    class TemplateArgumentSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(TemplateArgumentSyntax, SyntaxNode);
+
+        const ExpressionSyntax *value() const { return getRequiredNode<ExpressionSyntax>(0); }
+    };
+
+    // '<' templateArg ( ',' templateArg )* '>'
+    class TemplateArgumentListSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(TemplateArgumentListSyntax, SyntaxNode);
+
+        const SyntaxToken *lt() const { return getRequiredNode<SyntaxToken>(0); }
+        SeparatedSyntaxList<TemplateArgumentSyntax> arguments() const {
+            return SeparatedSyntaxList<TemplateArgumentSyntax>(getOptionalNode<SeparatedListSyntax>(1));
+        }
+        const SyntaxToken *gt() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    // IDENTIFIER templateArgs — e.g. Vec<int, 4>, Number<T>
+    class TemplateNameSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(TemplateNameSyntax, TypeSyntax);
+
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(0); }
+        const TemplateArgumentListSyntax *argumentList() const { return getRequiredNode<TemplateArgumentListSyntax>(1); }
+    };
+
+    // type '.' IDENTIFIER — e.g. C.Elem. The right side is an IdentifierNameSyntax or a TemplateNameSyntax.
+    class QualifiedNameSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(QualifiedNameSyntax, TypeSyntax);
+
+        const TypeSyntax *left() const { return getRequiredNode<TypeSyntax>(0); }
+        const SyntaxToken *dot() const { return getRequiredNode<SyntaxToken>(1); }
+        const TypeSyntax *right() const { return getRequiredNode<TypeSyntax>(2); }
+    };
+
+    // type '[' ( expression | range ) ']' — e.g. Ts[0], Ts[1..]
+    class PackIndexTypeSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(PackIndexTypeSyntax, TypeSyntax);
+
+        const TypeSyntax *pack() const { return getRequiredNode<TypeSyntax>(0); }
+        const SyntaxToken *lbracket() const { return getRequiredNode<SyntaxToken>(1); }
+        const ExpressionSyntax *index() const { return getRequiredNode<ExpressionSyntax>(2); }
+        const SyntaxToken *rbracket() const { return getRequiredNode<SyntaxToken>(3); }
+    };
+
+    // typeName? '$' IDENTIFIER? templateArgs? — e.g. $T, Number $T, $F<$, int>
+    class TypeVariableSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(TypeVariableSyntax, TypeSyntax);
+
+        const TypeSyntax *constraint() const { return getOptionalNode<TypeSyntax>(0); }
+        const SyntaxToken *dollar() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *identifier() const { return getOptionalNode<SyntaxToken>(2); }
+        const TemplateArgumentListSyntax *argumentList() const { return getOptionalNode<TemplateArgumentListSyntax>(3); }
+
+        bool isTypeConstructor() const { return argumentList() != nullptr; }
+    };
+
+    // typeVariable '...'? ( '=' templateArg )?        — $T, Number $T, $Ts..., $F<$>
+    // type '...'? IDENTIFIER ( '=' templateArg )?    — int N, int... Ns
+    class TemplateParameterSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(TemplateParameterSyntax, SyntaxNode);
+
+        // A TypeVariableSyntax for a type parameter, otherwise the type of a value parameter.
+        const TypeSyntax *type() const { return getRequiredNode<TypeSyntax>(0); }
+        const SyntaxToken *ellipsis() const { return getOptionalNode<SyntaxToken>(1); }
+        // Value parameters only; a type parameter's name is inside its TypeVariableSyntax. Prefer name().
+        const SyntaxToken *identifier() const { return getOptionalNode<SyntaxToken>(2); }
+        const SyntaxToken *assign() const { return getOptionalNode<SyntaxToken>(3); }
+        const TemplateArgumentSyntax *defaultArgument() const { return getOptionalNode<TemplateArgumentSyntax>(4); }
+
+        bool isTypeParameter() const { return type()->kind() == NodeKind::TypeVariableSyntax; }
+        bool isPack() const { return ellipsis() != nullptr; }
+
+        const SyntaxToken *name() const {
+            return isTypeParameter() ? static_cast<const TypeVariableSyntax *>(type())->identifier() : identifier();
+        }
+    };
+
+    // '<' templateParam ( ',' templateParam )* '>'
+    class TemplateParameterListSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(TemplateParameterListSyntax, SyntaxNode);
+
+        const SyntaxToken *lt() const { return getRequiredNode<SyntaxToken>(0); }
+        SeparatedSyntaxList<TemplateParameterSyntax> parameters() const {
+            return SeparatedSyntaxList<TemplateParameterSyntax>(getOptionalNode<SeparatedListSyntax>(1));
+        }
+        const SyntaxToken *gt() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    // 'where' '(' expression ')'
+    class ConstraintClauseSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ConstraintClauseSyntax, SyntaxNode);
+
+        const SyntaxToken *kwWhere() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(1); }
+        const ExpressionSyntax *condition() const { return getRequiredNode<ExpressionSyntax>(2); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(3); }
+    };
+
+    // expression '.' ( IDENTIFIER templateArgs? ) — the name is an IdentifierNameSyntax or a TemplateNameSyntax
+    class MemberAccessExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(MemberAccessExpressionSyntax, ExpressionSyntax);
+
+        const ExpressionSyntax *expression() const { return getRequiredNode<ExpressionSyntax>(0); }
+        const SyntaxToken *dot() const { return getRequiredNode<SyntaxToken>(1); }
+        const TypeSyntax *name() const { return getRequiredNode<TypeSyntax>(2); }
+    };
+
+    // operand '...' — in arguments, template arguments and pack literal elements
+    class PackExpansionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(PackExpansionSyntax, ExpressionSyntax);
+
+        const ExpressionSyntax *operand() const { return getRequiredNode<ExpressionSyntax>(0); }
+        const SyntaxToken *ellipsis() const { return getRequiredNode<SyntaxToken>(1); }
+    };
+
+    // '(' '...' binaryOp unary ')' — e.g. (... + xs)
+    class LeftFoldExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(LeftFoldExpressionSyntax, ExpressionSyntax);
+
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *ellipsis() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *op() const { return getRequiredNode<SyntaxToken>(2); }
+        const ExpressionSyntax *operand() const { return getRequiredNode<ExpressionSyntax>(3); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(4); }
+    };
+
+    // '(' unary binaryOp '...' ( binaryOp unary )? ')' — e.g. (xs + ...), (0 + ... + xs)
+    // The binary forms share this node; the binder decides the direction from which operand holds the pack.
+    class RightFoldExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(RightFoldExpressionSyntax, ExpressionSyntax);
+
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(0); }
+        const ExpressionSyntax *operand() const { return getRequiredNode<ExpressionSyntax>(1); }
+        const SyntaxToken *op() const { return getRequiredNode<SyntaxToken>(2); }
+        const SyntaxToken *ellipsis() const { return getRequiredNode<SyntaxToken>(3); }
+        const SyntaxToken *secondOp() const { return getOptionalNode<SyntaxToken>(4); }
+        const ExpressionSyntax *secondOperand() const { return getOptionalNode<ExpressionSyntax>(5); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(6); }
+
+        bool isBinary() const { return secondOp() != nullptr; }
+    };
+
+    // '(' ( binaryOp | '!' | '~' ) ')' — e.g. (+)
+    class OperatorReferenceExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(OperatorReferenceExpressionSyntax, ExpressionSyntax);
+
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *op() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    // logic_or? '..' logic_or? — only valid inside '[...]' and as a comptime-for source
+    class RangeExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(RangeExpressionSyntax, ExpressionSyntax);
+
+        const ExpressionSyntax *lower() const { return getOptionalNode<ExpressionSyntax>(0); }
+        const SyntaxToken *dotDot() const { return getRequiredNode<SyntaxToken>(1); }
+        const ExpressionSyntax *upper() const { return getOptionalNode<ExpressionSyntax>(2); }
+    };
+
+    // '(' ')' | '(' templateArg ',' ( templateArg ( ',' templateArg )* ','? )? ')' — e.g. (int, float)
+    class PackLiteralExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(PackLiteralExpressionSyntax, ExpressionSyntax);
+
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(0); }
+        SeparatedSyntaxList<TemplateArgumentSyntax> elements() const {
+            return SeparatedSyntaxList<TemplateArgumentSyntax>(getOptionalNode<SeparatedListSyntax>(1));
+        }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    // pattern '=>' expression — the pattern is '_', a type, a concept, a value, or e.g. Vec<$E, $N>
+    class ComptimeMatchArmSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ComptimeMatchArmSyntax, SyntaxNode);
+
+        const ExpressionSyntax *pattern() const { return getRequiredNode<ExpressionSyntax>(0); }
+        const SyntaxToken *arrow() const { return getRequiredNode<SyntaxToken>(1); }
+        const ExpressionSyntax *expression() const { return getRequiredNode<ExpressionSyntax>(2); }
+    };
+
+    // 'comptime' 'match' '(' ( type | expression ) ')' '{' matchArm ( ',' matchArm )* ','? '}'
+    class ComptimeMatchExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ComptimeMatchExpressionSyntax, ExpressionSyntax);
+
+        const SyntaxToken *kwComptime() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *kwMatch() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(2); }
+        const ExpressionSyntax *subject() const { return getRequiredNode<ExpressionSyntax>(3); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(4); }
+        const SyntaxToken *lbrace() const { return getRequiredNode<SyntaxToken>(5); }
+        SeparatedSyntaxList<ComptimeMatchArmSyntax> arms() const {
+            return SeparatedSyntaxList<ComptimeMatchArmSyntax>(getOptionalNode<SeparatedListSyntax>(6));
+        }
+        const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(7); }
+    };
+
+    // '=>' expression — the predicate form of a concept body
+    class ArrowExpressionClauseSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ArrowExpressionClauseSyntax, SyntaxNode);
+
+        const SyntaxToken *arrow() const { return getRequiredNode<SyntaxToken>(0); }
+        const ExpressionSyntax *expression() const { return getRequiredNode<ExpressionSyntax>(1); }
+    };
+
+    // '$' IDENTIFIER '.' IDENTIFIER — e.g. $C.Elem
+    class AssociatedTypeRequirementSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(AssociatedTypeRequirementSyntax, SyntaxNode);
+
+        const SyntaxToken *dollar() const { return getRequiredNode<SyntaxToken>(0); }
+        const QualifiedNameSyntax *name() const { return getRequiredNode<QualifiedNameSyntax>(1); }
+    };
+
+    // 'fn' returnType IDENTIFIER '.' IDENTIFIER '(' typeList? ')' — e.g. fn int C.len()
+    class MemberFunctionRequirementSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(MemberFunctionRequirementSyntax, SyntaxNode);
+
+        const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(0); }
+        const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(1); }
+        const QualifiedNameSyntax *name() const { return getRequiredNode<QualifiedNameSyntax>(2); }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(3); }
+        SeparatedSyntaxList<TypeSyntax> parameterTypes() const {
+            return SeparatedSyntaxList<TypeSyntax>(getOptionalNode<SeparatedListSyntax>(4));
+        }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(5); }
+    };
+
+    // ( STRING ':' )? requirementBody ( '->' type )? ';'
+    class RequirementSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(RequirementSyntax, SyntaxNode);
+
+        const SyntaxToken *label() const { return getOptionalNode<SyntaxToken>(0); }
+        const SyntaxToken *colon() const { return getOptionalNode<SyntaxToken>(1); }
+        // An ExpressionSyntax, an AssociatedTypeRequirementSyntax or a MemberFunctionRequirementSyntax.
+        const SyntaxNode *body() const { return getRequiredNode<SyntaxNode>(2); }
+        const SyntaxToken *arrow() const { return getOptionalNode<SyntaxToken>(3); }
+        const TypeSyntax *resultType() const { return getOptionalNode<TypeSyntax>(4); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(5); }
+    };
+
+    // '{' requirement* '}'
+    class RequirementBlockSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(RequirementBlockSyntax, SyntaxNode);
+
+        const SyntaxToken *lbrace() const { return getRequiredNode<SyntaxToken>(0); }
+        SyntaxList<RequirementSyntax> requirements() const {
+            return SyntaxList<RequirementSyntax>(getOptionalNode<ListSyntax>(1));
+        }
+        const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    // 'concept' IDENTIFIER templateParams ( ':' conceptRef ( ',' conceptRef )* )? ( '=>' expression ';' | requirementBlock )
+    class ConceptDeclarationSyntax final : public MemberDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ConceptDeclarationSyntax, MemberDeclarationSyntax);
+
+        const SyntaxToken *kwConcept() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(1); }
+        const TemplateParameterListSyntax *templateParameters() const { return getRequiredNode<TemplateParameterListSyntax>(2); }
+        const SyntaxToken *colon() const { return getOptionalNode<SyntaxToken>(3); }
+        SeparatedSyntaxList<TemplateNameSyntax> refinements() const {
+            return SeparatedSyntaxList<TemplateNameSyntax>(getOptionalNode<SeparatedListSyntax>(4));
+        }
+        // A RequirementBlockSyntax or an ArrowExpressionClauseSyntax.
+        const SyntaxNode *body() const { return getRequiredNode<SyntaxNode>(5); }
+        // Present only for the arrow form.
+        const SyntaxToken *semicolon() const { return getOptionalNode<SyntaxToken>(6); }
+    };
+
+    // 'comptime' ( typeVariable '...'? | type '...'? IDENTIFIER ) '=' expression ';'
+    // e.g. comptime $Numeric... = (int, float);   comptime int K = 20;
+    class ComptimeVariableDeclarationSyntax final : public MemberDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ComptimeVariableDeclarationSyntax, MemberDeclarationSyntax);
+
+        const SyntaxToken *kwComptime() const { return getRequiredNode<SyntaxToken>(0); }
+        // A TypeVariableSyntax when binding a type, otherwise the value's type.
+        const TypeSyntax *type() const { return getRequiredNode<TypeSyntax>(1); }
+        const SyntaxToken *ellipsis() const { return getOptionalNode<SyntaxToken>(2); }
+        // Value binders only; a type binder's name is inside its TypeVariableSyntax. Prefer name().
+        const SyntaxToken *identifier() const { return getOptionalNode<SyntaxToken>(3); }
+        const SyntaxToken *assign() const { return getRequiredNode<SyntaxToken>(4); }
+        const ExpressionSyntax *initializer() const { return getRequiredNode<ExpressionSyntax>(5); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(6); }
+
+        bool isTypeBinding() const { return type()->kind() == NodeKind::TypeVariableSyntax; }
+        bool isPack() const { return ellipsis() != nullptr; }
+
+        const SyntaxToken *name() const {
+            return isTypeBinding() ? static_cast<const TypeVariableSyntax *>(type())->identifier() : identifier();
+        }
+    };
+
+    // 'comptime' 'if' '(' expression ')' statement ( 'else' statement )?
+    class ComptimeIfStatementSyntax final : public StatementSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ComptimeIfStatementSyntax, StatementSyntax);
+
+        const SyntaxToken *kwComptime() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *kwIf() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(2); }
+        const ExpressionSyntax *condition() const { return getRequiredNode<ExpressionSyntax>(3); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(4); }
+        const StatementSyntax *statementIf() const { return getRequiredNode<StatementSyntax>(5); }
+        const SyntaxToken *kwElse() const { return getOptionalNode<SyntaxToken>(6); }
+        const StatementSyntax *statementElse() const { return getOptionalNode<StatementSyntax>(7); }
+    };
+
+    // 'comptime' 'for' '(' ( typeVariable | type IDENTIFIER ) 'in' ( range | expression ) ')' statement
+    // e.g. comptime for ($T in Ts)   comptime for (int i in 0..N)
+    class ComptimeForStatementSyntax final : public StatementSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ComptimeForStatementSyntax, StatementSyntax);
+
+        const SyntaxToken *kwComptime() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *kwFor() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(2); }
+        // A TypeVariableSyntax when iterating types, otherwise the element's type.
+        const TypeSyntax *type() const { return getRequiredNode<TypeSyntax>(3); }
+        // Value binders only; a type binder's name is inside its TypeVariableSyntax. Prefer name().
+        const SyntaxToken *identifier() const { return getOptionalNode<SyntaxToken>(4); }
+        const SyntaxToken *kwIn() const { return getRequiredNode<SyntaxToken>(5); }
+        // A RangeExpressionSyntax or any expression that yields a pack.
+        const ExpressionSyntax *source() const { return getRequiredNode<ExpressionSyntax>(6); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(7); }
+        const StatementSyntax *statement() const { return getRequiredNode<StatementSyntax>(8); }
+
+        bool isTypeBinding() const { return type()->kind() == NodeKind::TypeVariableSyntax; }
+
+        const SyntaxToken *name() const {
+            return isTypeBinding() ? static_cast<const TypeVariableSyntax *>(type())->identifier() : identifier();
+        }
+    };
+
+    // 'comptime' block
+    class ComptimeBlockStatementSyntax final : public StatementSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ComptimeBlockStatementSyntax, StatementSyntax);
+
+        const SyntaxToken *kwComptime() const { return getRequiredNode<SyntaxToken>(0); }
+        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(1); }
+    };
+
     class CompilationUnitSyntax final : public SyntaxNode {
     public:
         VELA_SYNTAX_NODE_CTOR(CompilationUnitSyntax, SyntaxNode);
