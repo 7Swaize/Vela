@@ -55,7 +55,7 @@ namespace vela::lex::neon {
         return ~movemask(vceqq_u8(inter, vdupq_n_u8(0)));
     }
 
-    VELA_FORCE_INLINE uint16_t prefix_xor_hw(const uint16_t qbv) {
+    VELA_FORCE_INLINE uint16_t prefix_xor_halfword(const uint16_t qbv) {
         const poly128_t inter = vmull_p64(qbv, 0XFFFFFFFFFFFFFFFFull);
         return vgetq_lane_u16(vreinterpretq_u16_p16(vreinterpretq_p16_p128(inter)), 0);
     }
@@ -112,7 +112,7 @@ namespace vela::lex::neon {
 
         if (VELA_LIKELY(!cstarts && !state.comment_carry && state.context <= ExecutionContext::String)) {
             // 1 from opening quote up to (not including) closing quote
-            in_str = prefix_xor_hw(real_quotes) ^ (state.context == ExecutionContext::String ? 0xFFFF : 0);
+            in_str = prefix_xor_halfword(real_quotes) ^ (state.context == ExecutionContext::String ? 0xFFFF : 0);
             state.context = static_cast<int16_t>(in_str) >> 15 < 0 ? ExecutionContext::String : ExecutionContext::Code;
         } else {
             resolve_comment_string_mask_scalar(p, real_quotes, state, in_str, comment, real_cstarts);

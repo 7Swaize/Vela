@@ -31,7 +31,7 @@ namespace vela::lex::avx2 {
         return ~movemask(_mm256_cmpeq_epi8(inter, _mm256_setzero_si256()));
     }
 
-    VELA_FORCE_INLINE uint32_t prefix_xor_dw(const uint32_t qbv) noexcept {
+    VELA_FORCE_INLINE uint32_t prefix_xor_doubleword(const uint32_t qbv) noexcept {
         const __m128i ones = _mm_cmpeq_epi32(_mm_setzero_si128(), _mm_setzero_si128());
         const __m128i inter = _mm_clmulepi64_si128(_mm_cvtsi32_si128(static_cast<int>(qbv)), ones, 0);
         return static_cast<uint32_t>(_mm_cvtsi128_si32(inter));
@@ -91,7 +91,7 @@ namespace vela::lex::avx2 {
 
         if (VELA_LIKELY(!cstarts && !state.comment_carry && state.context <= ExecutionContext::String)) {
             // 1 from opening quote up to (not including) closing quote
-            in_str = prefix_xor_dw(real_quotes) ^ (state.context == ExecutionContext::String ? 0xFFFFFFFF : 0);
+            in_str = prefix_xor_doubleword(real_quotes) ^ (state.context == ExecutionContext::String ? 0xFFFFFFFF : 0);
             state.context = static_cast<int32_t>(in_str) >> 31 < 0 ? ExecutionContext::String : ExecutionContext::Code;
         } else {
             resolve_comment_string_mask_scalar(p, real_quotes, state, in_str, comment, real_cstarts);
