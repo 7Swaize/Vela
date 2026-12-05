@@ -118,6 +118,6 @@ namespace vela::shared {
     [[nodiscard]] IntrusivePtr<T> adopt_intrusive(T *ptr) {
         return IntrusivePtr(ptr, adopt_ref);
     }
-}
+} // namespace vela::shared
 
 #endif //VELA_INTRUSIVE_PTR_H

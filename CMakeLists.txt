@@ -85,6 +85,7 @@ target_sources(vela_shared INTERFACE
         src/shared/helpers.h
         src/shared/intrusive_ptr.h
         src/shared/preprocessor.h
+        src/shared/string_intern.h
         src/shared/typing.h
 )
 
