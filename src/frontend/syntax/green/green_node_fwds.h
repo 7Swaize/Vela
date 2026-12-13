@@ -21,9 +21,9 @@ namespace vela::parse {
     X(FloatLiteralToken)                       \
     X(StringLiteralToken)                      \
     X(KwComptimeToken)                         \
-    X(KwConcept)                               \
-    X(KwMatch)                                 \
-    X(KwOperator)                              \
+    X(KwConceptToken)                          \
+    X(KwMatchToken)                            \
+    X(KwOperatorToken)                         \
     X(KwStructToken)                           \
     X(KwClassToken)                            \
     X(KwFnToken)                               \
@@ -166,6 +166,6 @@ namespace vela::parse {
 
     template <typename T>
     using GreenRef = shared::IntrusivePtr<T>;
-}
+} // namespace vela::parse
 
 #endif //VELA_GREEN_NODE_FWDS_H

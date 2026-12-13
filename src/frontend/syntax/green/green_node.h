@@ -6,6 +6,7 @@
 #include <cassert>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -405,6 +406,6 @@ namespace vela::parse {
         std::vector<GreenRef<const GreenNode>> m_slots;
         NodeKind m_underlyingKind;
     };
-}
+} // namespace vela::parse
 
 #endif //VELA_GREEN_NODE_H

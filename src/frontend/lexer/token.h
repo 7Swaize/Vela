@@ -46,10 +46,10 @@ namespace vela::lex {
     X(KwString, "string")         \
     X(LParen, "(")                \
     X(RParen, ")")                \
-    X(LBrace, "{")                \
-    X(RBrace, "}")                \
     X(LBracket, "[")              \
     X(RBracket, "]")              \
+    X(LBrace, "{")                \
+    X(RBrace, "}")                \
     X(Comma, ",")                 \
     X(Dot, ".")                   \
     X(Semicolon, ";")             \

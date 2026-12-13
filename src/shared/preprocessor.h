@@ -25,7 +25,7 @@
 #if defined(VELA_DEBUG)
   #define VELA_DEBUG_FRIEND(...) __VA_ARGS__;
 #else
-  #define DEBUG_FRIEND(...)
+  #define VELA_DEBUG_FRIEND(...)
 #endif
 
 #endif // PREPROCESSOR_H
