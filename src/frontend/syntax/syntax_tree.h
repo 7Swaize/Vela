@@ -26,7 +26,7 @@ namespace vela::parse {
         // the syntax tree (and thus cannot outlive the compilation), we are guaranteed that holding just
         // the root will keep everything we need alive. Avoiding a GreenRef<T> on every red node also allows
         // for trivial destruction within the memory arena (i.e. a GreenRef<T> member prevents trival destruction).
-        explicit SyntaxTree(GreenRef<GreenCompilationUnitSyntax> greenRoot, std::shared_ptr<shared::StringInterner> interner);
+        SyntaxTree(GreenRef<GreenCompilationUnitSyntax> greenRoot, std::shared_ptr<shared::StringInterner> interner);
 
         SyntaxTree(const SyntaxTree &) = delete;
         SyntaxTree &operator=(const SyntaxTree &) = delete;
@@ -52,6 +52,6 @@ namespace vela::parse {
         // Interner must persist across multiple syntax trees, therefore, we use a shared ptr.
         std::shared_ptr<shared::StringInterner> m_interner;
     };
-}
+} // namespace vela::parse
 
 #endif //VELA_SYNTAX_TREE_H
