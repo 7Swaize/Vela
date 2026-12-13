@@ -165,6 +165,10 @@ namespace vela::parse {
             return {};
         }
 
+        virtual void unlinkChildrenForRefCountedCollection(std::vector<const GreenNode *> &worklist) {
+            (void)worklist;
+        }
+
     protected:
         explicit GreenNode(NodeKind kind) : m_kind(kind) { }
 
@@ -186,6 +190,12 @@ namespace vela::parse {
         void adjustFlagsAndWidth(const GreenNode *node) {
             m_data.setFlags(node->m_data.flags() & NodeFlags::InheritMask);
             m_fullWidth += node->m_fullWidth;
+        }
+
+        static void childUnlinkHelperForRefCountedCollection(GreenRef<const GreenNode> &ref, std::vector<const GreenNode *> &worklist) {
+            if (const GreenNode *ptr = ref.detach(); ptr != nullptr && --ptr->m_refCount == 0) {
+                worklist.push_back(ptr);
+            }
         }
 
         inline static std::unordered_map<const GreenNode *, std::vector<Diagnostic *>> m_diagnosticsTable;
@@ -309,6 +319,11 @@ namespace vela::parse {
             return m_trailing != nullptr ? m_trailing->fullWidth() : 0;
         }
 
+        void unlinkChildrenForRefCountedCollection(std::vector<const GreenNode *> &worklist) override {
+            childUnlinkHelperForRefCountedCollection(m_leading, worklist);
+            childUnlinkHelperForRefCountedCollection(m_trailing, worklist);
+        }
+
     private:
         shared::InternedString m_internedText;
         GreenRef<const GreenNode> m_leading;
@@ -327,6 +342,12 @@ namespace vela::parse {
             assert(ref->m_refCount > 0);
 
             return ref;
+        }
+
+        void unlinkChildrenForRefCountedCollection(std::vector<const GreenNode *> &worklist) override final {
+            for (GreenRef<const GreenNode>& ref : m_slots) {
+                childUnlinkHelperForRefCountedCollection(ref, worklist);
+            }
         }
 
     protected:
@@ -356,6 +377,12 @@ namespace vela::parse {
             assert(target->m_refCount > 0);
 
             return target;
+        }
+
+        void unlinkChildrenForRefCountedCollection(std::vector<const GreenNode *> &worklist) override final {
+            for (GreenRef<const GreenNode>& ref : m_slots) {
+                childUnlinkHelperForRefCountedCollection(ref, worklist);
+            }
         }
 
         NodeKind underlyingKind() const override { return m_underlyingKind; }
