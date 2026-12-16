@@ -1,25 +1,33 @@
 #ifndef VELA_GREEN_LEX_H
 #define VELA_GREEN_LEX_H
 
+#include <span>
 #include <vector>
 
 #include "lex.h"
-#include "../backend/select.h"
-#include "../../source_buffer.h"
-#include "../../syntax/green/green_node_fwds.h"
+#include "backend/select.h"
+#include "frontend/source_buffer.h"
+#include "frontend/syntax/green/green_node_fwds.h"
+#include "frontend/syntax/green/green_token_factory.h"
+#include "frontend/syntax/green/green_node_factory.h"
 
 namespace vela::lex {
     class GreenLexer {
     public:
-        explicit GreenLexer(shared::FileSourceBuffer<backend::SimdWord> &src)
-            : m_src(src), m_underlyingLexer(Lexer{src}) { }
+        GreenLexer(shared::FileSourceBuffer<backend::SimdWord> &src,
+                   parse::GreenTokenFactory &tokenFactory,
+                   parse::GreenNodeFactory &nodeFactory)
+            : m_underlyingLexer(Lexer{src}), m_tokenFactory(tokenFactory), m_nodeFactory(nodeFactory) { }
 
-        std::vector<parse::GreenToken> lex() const;
-        std::vector<parse::GreenToken> lex_subset(LexPos start, LexPos end) const;
+        std::vector<parse::GreenRef<const parse::GreenToken>> lex() const;
+        std::vector<parse::GreenRef<const parse::GreenToken>> lex_subset(LexPos start, LexPos end) const;
 
     private:
-        shared::FileSourceBuffer<backend::SimdWord> &m_src;
+        std::vector<parse::GreenRef<const parse::GreenToken>> build(std::span<const Token> raw, const uint8_t *src, LexPos length) const;
+
         Lexer m_underlyingLexer;
+        parse::GreenTokenFactory &m_tokenFactory;
+        parse::GreenNodeFactory &m_nodeFactory;
     };
 }
 

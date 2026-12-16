@@ -1,6 +1,7 @@
 #ifndef VELA_DIAGNOSTIC_H
 #define VELA_DIAGNOSTIC_H
 
+#include <cstdint>
 #include <string>
 
 struct Position {

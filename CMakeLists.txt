@@ -37,7 +37,7 @@ else ()
         -Wcast-align -Wunused -Wnull-dereference -Wdouble-promotion
         -Wformat=2 -Wimplicit-fallthrough
 
-        $<$<CONFIG:Debug>:-O0 -g3 -fno-omit-frame-pointer -fsanitize=address>
+        $<$<CONFIG:Debug>:-O0 -g3 -fno-omit-frame-pointer>
 
         $<$<CONFIG:Release>:-O3 -fomit-frame-pointer
         -ffunction-sections -fdata-sections
@@ -46,7 +46,6 @@ else ()
         $<$<CONFIG:RelWithDebInfo>:-fno-omit-frame-pointer>
     )
     target_link_options(vela_compile_options INTERFACE
-        $<$<CONFIG:Release>: -fsanitize=address>
         $<$<CONFIG:Release>:-flto>
     )
 
@@ -136,7 +135,7 @@ add_library(vela_parser STATIC
 
     src/frontend/syntax/green/green_node.cc
     src/frontend/syntax/green/green_node.h
-    src/frontend/syntax/green/green_node_cache.h
+    src/frontend/syntax/green/green_node_factory.h
     src/frontend/syntax/green/green_node_fwds.h
     src/frontend/syntax/green/green_nonterminals.h
     src/frontend/syntax/green/green_token_factory.h

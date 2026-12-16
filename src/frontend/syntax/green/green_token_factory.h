@@ -6,18 +6,17 @@
 #include <string_view>
 #include <vector>
 
-#include "diagnostic.h"
 #include "green_node.h"
-#include "lexer/token.h"
+#include "frontend/diagnostic.h"
+#include "frontend/lexer/token.h"
 #include "shared/intrusive_ptr.h"
 #include "shared/string_intern.h"
 
 namespace vela::parse {
-    constexpr NodeKind toNodeKind(lex::TokenKind kind) noexcept {
+    constexpr NodeKind toNodeKind(const lex::TokenKind kind) noexcept {
         switch (kind) {
-#define X(Name, Str)                                                    \
-            case lex::TokenKind::Name: return NodeKind::Name##Token;    \
-                VELA_CORE_TOKEN_KINDS(X)
+#define X(Name, Str) case lex::TokenKind::Name: return NodeKind::Name##Token;
+            VELA_CORE_TOKEN_KINDS(X)
 #undef X
             default:
                 return NodeKind::UndefinedSyntax;

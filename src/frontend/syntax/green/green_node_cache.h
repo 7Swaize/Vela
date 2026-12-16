@@ -1,4 +1,0 @@
-#ifndef VELA_GREEN_CACHE_H
-#define VELA_GREEN_CACHE_H
-
-#endif //VELA_GREEN_CACHE_H
