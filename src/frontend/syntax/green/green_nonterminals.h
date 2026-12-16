@@ -16,32 +16,46 @@ namespace vela::parse {
         const GreenToken *eof() const { return static_cast<const GreenToken *>(slot(1)); }
     };
 
-    class GreenClassDeclarationSyntax final : public GreenNodeN<3> {
+    // ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
+    class GreenClassDeclarationSyntax final : public GreenNodeN<5> {
     public:
         GreenClassDeclarationSyntax(
             GreenRef<const GreenToken> kw,
             GreenRef<const GreenToken> identifier,
+            GreenRef<const GreenNode> templateHead,
+            GreenRef<const GreenNode> constraint,
             GreenRef<const GreenNode> block,
             std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNodeN(NodeKind::ClassDeclarationSyntax, { std::move(kw), std::move(identifier), std::move(block) }, std::move(diagnostics)) { }
+            : GreenNodeN(NodeKind::ClassDeclarationSyntax,
+        { std::move(kw), std::move(identifier), std::move(templateHead), std::move(constraint), std::move(block) },
+                std::move(diagnostics) ) { }
 
         const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
         const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
-        const GreenNode *block() const { return slot(2); }
+        const GreenNode *templateHead() const { return slot(2); }
+        const GreenNode *constraint() const { return slot(3); }
+        const GreenNode *block() const { return slot(4); }
     };
 
-    class GreenStructDeclarationSyntax final : public GreenNodeN<3> {
+    // ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
+    class GreenStructDeclarationSyntax final : public GreenNodeN<5> {
     public:
         GreenStructDeclarationSyntax(
             GreenRef<const GreenToken> kw,
             GreenRef<const GreenToken> identifier,
+            GreenRef<const GreenNode> templateHead,
+            GreenRef<const GreenNode> constraint,
             GreenRef<const GreenNode> block,
             std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNodeN(NodeKind::StructDeclarationSyntax, { std::move(kw), std::move(identifier), std::move(block) }, std::move(diagnostics)) { }
+            : GreenNodeN(NodeKind::StructDeclarationSyntax,
+        { std::move(kw), std::move(identifier), std::move(templateHead), std::move(constraint), std::move(block) },
+                std::move(diagnostics) ) { }
 
         const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
         const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
-        const GreenNode *block() const { return slot(2); }
+        const GreenNode *templateHead() const { return slot(2); }
+        const GreenNode *constraint() const { return slot(3); }
+        const GreenNode *block() const { return slot(4); }
     };
 
     class GreenFieldDeclarationSyntax final : public GreenNodeN<2> {
@@ -53,50 +67,57 @@ namespace vela::parse {
         const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(1)); }
     };
 
-    class GreenMethodDeclarationSyntax final : public GreenNodeN<7> {
+    // 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' whereClause? block
+    class GreenMethodDeclarationSyntax final : public GreenNodeN<9> {
     public:
         GreenMethodDeclarationSyntax(
             GreenRef<const GreenToken> kw,
-            GreenRef<const GreenToken> ret,
+            GreenRef<const GreenNode> ret,
             GreenRef<const GreenToken> identifier,
+            GreenRef<const GreenNode> templateParams,
             GreenRef<const GreenToken> lparen,
             GreenRef<const GreenNodeList> parameters,
             GreenRef<const GreenToken> rparen,
+            GreenRef<const GreenNode> constraint,
             GreenRef<const GreenNode> block,
             std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
                 : GreenNodeN(NodeKind::MethodDeclarationSyntax,
-                    { std::move(kw), std::move(ret), std::move(identifier), std::move(lparen), std::move(parameters), std::move(rparen), std::move(block) },
-                    std::move(diagnostics)) { }
+                    { std::move(kw), std::move(ret), std::move(identifier), std::move(templateParams),
+                        std::move(lparen), std::move(parameters), std::move(rparen),
+                        std::move(constraint), std::move(block) },
+                    std::move(diagnostics) ) { }
 
         const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
-        const GreenToken *ret() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenNode *ret() const { return slot(1); }
         const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(2)); }
-        const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(3)); }
-        const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(4)); }
-        const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(5)); }
-        const GreenNode *block() const { return slot(6); }
+        const GreenNode *templateParams() const { return slot(3); }
+        const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(4)); }
+        const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(5)); }
+        const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(6)); }
+        const GreenNode *constraints() const { return slot(7); }
+        const GreenNode *block() const { return slot(8); }
     };
 
     class GreenParameterSyntax final : public GreenNodeN<2> {
     public:
-        GreenParameterSyntax(GreenRef<const GreenToken> type, GreenRef<const GreenToken> identifier, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+        GreenParameterSyntax(GreenRef<const GreenNode> type, GreenRef<const GreenToken> identifier, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
             : GreenNodeN(NodeKind::ParameterSyntax, { std::move(type), std::move(identifier) }, std::move(diagnostics)) { }
 
-        const GreenToken *type() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *type() const { return slot(0); }
         const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
     };
 
     class GreenVariableDeclarationSyntax final : public GreenNodeN<4> {
     public:
         GreenVariableDeclarationSyntax(
-            GreenRef<const GreenToken> type,
+            GreenRef<const GreenNode> type,
             GreenRef<const GreenToken> identifier,
             GreenRef<const GreenToken> assign,
             GreenRef<const GreenNode> initializer,
             std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
                 : GreenNodeN(NodeKind::VariableDeclarationSyntax, { std::move(type), std::move(identifier), std::move(assign), std::move(initializer) }, std::move(diagnostics)) { }
 
-        const GreenToken *type() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *type() const { return slot(0); }
         const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
         const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(2)); }
         const GreenNode *initializer() const { return slot(3); }

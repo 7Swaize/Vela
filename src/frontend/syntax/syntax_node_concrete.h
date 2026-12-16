@@ -180,7 +180,7 @@ namespace vela::parse {
         SyntaxList<MemberDeclarationSyntax> declarations() const {
             return SyntaxList<MemberDeclarationSyntax>(getOptionalNode<ListSyntax>(2));
         }
-        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(3); }
+        const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(3); }
     };
 
     class LocalDeclarationStatementSyntax final : public StatementSyntax {
@@ -268,41 +268,6 @@ namespace vela::parse {
         const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(1); }
     };
 
-    class MethodDeclarationSyntax final : public MemberDeclarationSyntax {
-    public:
-        VELA_SYNTAX_NODE_CTOR(MethodDeclarationSyntax, MemberDeclarationSyntax);
-
-        const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(0); }
-        const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(1); }
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(2); }
-        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(3); }
-        SeparatedSyntaxList<ParameterSyntax> parameters() const {
-            return SeparatedSyntaxList<ParameterSyntax>(getOptionalNode<SeparatedListSyntax>(4));
-        }
-        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(5); }
-        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(6); }
-    };
-
-    class TypeDeclarationSyntax : public MemberDeclarationSyntax {
-    public:
-        const SyntaxToken *kw() const { return getRequiredNode<SyntaxToken>(0); }
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(1); }
-        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(2); }
-
-    protected:
-        VELA_SYNTAX_NODE_CTOR(TypeDeclarationSyntax, MemberDeclarationSyntax);
-    };
-
-    class ClassDeclarationSyntax final : public TypeDeclarationSyntax {
-    public:
-        VELA_SYNTAX_NODE_CTOR(ClassDeclarationSyntax, TypeDeclarationSyntax);
-    };
-
-    class StructDeclarationSyntax final : public TypeDeclarationSyntax {
-    public:
-        VELA_SYNTAX_NODE_CTOR(StructDeclarationSyntax, TypeDeclarationSyntax);
-    };
-
     // Every place that binds a type ('$T') holds a TypeVariableSyntax in its type slot. Value binders
     // ('int N') hold their type there and their name in a separate identifier slot.
 
@@ -334,27 +299,6 @@ namespace vela::parse {
 
         const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(0); }
         const TemplateArgumentListSyntax *argumentList() const { return getRequiredNode<TemplateArgumentListSyntax>(1); }
-    };
-
-    // type '.' IDENTIFIER — e.g. C.Elem. The right side is an IdentifierNameSyntax or a TemplateNameSyntax.
-    class QualifiedNameSyntax final : public TypeSyntax {
-    public:
-        VELA_SYNTAX_NODE_CTOR(QualifiedNameSyntax, TypeSyntax);
-
-        const TypeSyntax *left() const { return getRequiredNode<TypeSyntax>(0); }
-        const SyntaxToken *dot() const { return getRequiredNode<SyntaxToken>(1); }
-        const TypeSyntax *right() const { return getRequiredNode<TypeSyntax>(2); }
-    };
-
-    // type '[' ( expression | range ) ']' — e.g. Ts[0], Ts[1..]
-    class PackIndexTypeSyntax final : public TypeSyntax {
-    public:
-        VELA_SYNTAX_NODE_CTOR(PackIndexTypeSyntax, TypeSyntax);
-
-        const TypeSyntax *pack() const { return getRequiredNode<TypeSyntax>(0); }
-        const SyntaxToken *lbracket() const { return getRequiredNode<SyntaxToken>(1); }
-        const ExpressionSyntax *index() const { return getRequiredNode<ExpressionSyntax>(2); }
-        const SyntaxToken *rbracket() const { return getRequiredNode<SyntaxToken>(3); }
     };
 
     // typeName? '$' IDENTIFIER? templateArgs? — e.g. $T, Number $T, $F<$, int>
@@ -413,6 +357,70 @@ namespace vela::parse {
         const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(1); }
         const ExpressionSyntax *condition() const { return getRequiredNode<ExpressionSyntax>(2); }
         const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(3); }
+    };
+
+    // 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' whereClause? block
+    class MethodDeclarationSyntax final : public MemberDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(MethodDeclarationSyntax, MemberDeclarationSyntax);
+
+        const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(0); }
+        const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(1); }
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(2); }
+        const TemplateParameterListSyntax *templateParameters() const {
+            return getOptionalNode<TemplateParameterListSyntax>(3);
+        }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(4); }
+        SeparatedSyntaxList<ParameterSyntax> parameters() const {
+            return SeparatedSyntaxList<ParameterSyntax>(getOptionalNode<SeparatedListSyntax>(5));
+        }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(6); }
+        const ConstraintClauseSyntax *constraint() const { return getOptionalNode<ConstraintClauseSyntax>(7); }
+        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(8); }
+    };
+
+    // ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
+    class TypeDeclarationSyntax : public MemberDeclarationSyntax {
+    public:
+        const SyntaxToken *kw() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxNode *templateHead() const { return getOptionalNode<SyntaxNode>(2); }
+        const ConstraintClauseSyntax *constraint() const { return getOptionalNode<ConstraintClauseSyntax>(3); }
+        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(4); }
+
+    protected:
+        VELA_SYNTAX_NODE_CTOR(TypeDeclarationSyntax, MemberDeclarationSyntax);
+    };
+
+    class ClassDeclarationSyntax final : public TypeDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ClassDeclarationSyntax, TypeDeclarationSyntax);
+    };
+
+    class StructDeclarationSyntax final : public TypeDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(StructDeclarationSyntax, TypeDeclarationSyntax);
+    };
+
+    // type '.' IDENTIFIER — e.g. C.Elem. The right side is an IdentifierNameSyntax or a TemplateNameSyntax.
+    class QualifiedNameSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(QualifiedNameSyntax, TypeSyntax);
+
+        const TypeSyntax *left() const { return getRequiredNode<TypeSyntax>(0); }
+        const SyntaxToken *dot() const { return getRequiredNode<SyntaxToken>(1); }
+        const TypeSyntax *right() const { return getRequiredNode<TypeSyntax>(2); }
+    };
+
+    // type '[' ( expression | range ) ']' — e.g. Ts[0], Ts[1..]
+    class PackIndexTypeSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(PackIndexTypeSyntax, TypeSyntax);
+
+        const TypeSyntax *pack() const { return getRequiredNode<TypeSyntax>(0); }
+        const SyntaxToken *lbracket() const { return getRequiredNode<SyntaxToken>(1); }
+        const ExpressionSyntax *index() const { return getRequiredNode<ExpressionSyntax>(2); }
+        const SyntaxToken *rbracket() const { return getRequiredNode<SyntaxToken>(3); }
     };
 
     // expression '.' ( IDENTIFIER templateArgs? ) — the name is an IdentifierNameSyntax or a TemplateNameSyntax
