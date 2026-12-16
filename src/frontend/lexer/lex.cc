@@ -147,7 +147,7 @@ namespace vela::lex {
             case '<':
                 return b == '<' ? TokenKind::LtLt : TokenKind::LtEq;
             case '>':
-                return b == '>' ? TokenKind::GtGt : TokenKind::GtEq;
+                return TokenKind::GtEq;
             case '-':
                 return TokenKind::Arrow;
             default:

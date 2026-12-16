@@ -24,10 +24,16 @@
 //       - anything else ("12ab", "1.5x")  -> Error spanning the whole word
 //   * String: '"' ... '"'. A backslash inside a string escapes the next byte.
 //       Newlines are allowed. Unterminated -> Error from the opening quote to EOF.
-//   * Two-byte operators: == != <= >= << >> && || -> =>
+//   * Two-byte operators: == != <= >= << && || -> =>
+//       ">>" is NOT an operator here: each '>' is lexed on its own as Gt, so ">>" is Gt Gt
+//       and ">>>" is Gt Gt Gt. The parser fabricates GtGt from adjacent Gt tokens where it
+//       needs one (e.g. an expression shift), which keeps closing nested templates
+//       ("A<B<C>>") trivial since the lexer never has to split a token.
 //       If an operator is immediately followed by another operator
-//       (e.g. "===", "<<<", "&&&", "->>", "->=", "=>>", "<=>"), the entire byte sequence is an error,
+//       (e.g. "===", "<<<", "&&&", "->=", "<=>"), the entire byte sequence is an error,
 //       and lexing resumes at the end of the malformed operator block.
+//       Since '>' only pairs with a following '=', ">>=" is Gt then GtEq, and "->>" and "=>>"
+//       are Arrow then Gt and FatArrow then Gt (the second '>' is a lone Gt, not an operator pair).
 //       "->" is Arrow. "=>" is FatArrow. A lone '-' (not followed by '>') is Minus, and a lone '>' is Gt, so "- >" is
 //       Minus, SpaceTrivia, Gt and "-->" is Minus then Arrow.
 //   * "..." is DotDotDot, ".." is DotDot and a lone "." is Dot. Matching is greedy and left to right, so
@@ -108,7 +114,6 @@ namespace vela::unittests::lex {
                || (a == '&' && b == '&')
                || (a == '|' && b == '|')
                || (a == '<' && b == '<')
-               || (a == '>' && b == '>')
                || (a == '-' && b == '>')
                || (a == '=' && b == '>');
     }
@@ -120,7 +125,7 @@ namespace vela::unittests::lex {
         if (a == '!') return TokenKind::ExclEq;
         if (a == '-') return TokenKind::Arrow; // is_operator_pair_at guarantees b == '>'
         if (a == '<') return b == '<' ? TokenKind::LtLt : TokenKind::LtEq;
-        return b == '>' ? TokenKind::GtGt : TokenKind::GtEq; // a == '>'
+        return TokenKind::GtEq; // a == '>'
     }
 
     inline TokenKind single_kind(const unsigned char c) {

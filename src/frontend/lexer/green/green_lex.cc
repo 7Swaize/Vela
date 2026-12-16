@@ -3,10 +3,6 @@
 namespace vela::lex {
     using TokenList = std::vector<parse::GreenRef<const parse::GreenToken>>;
 
-    TokenList GreenLexer::build(std::span<const Token> raw, const uint8_t *src, LexPos length) const {
-
-    }
-
     TokenList GreenLexer::lex() const {
         const std::vector<Token> raw = m_underlyingLexer.lex();
         const auto &src = m_underlyingLexer.src();
@@ -20,4 +16,4 @@ namespace vela::lex {
 
         return build(raw, src.data() + start, end - start);
     }
-}
+} // namespace vela::lex

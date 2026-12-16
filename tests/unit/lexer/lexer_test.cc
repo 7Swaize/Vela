@@ -54,6 +54,14 @@ namespace {
         "while_ if_ _if if1 iff Fn fn_ _fn0",
         "0 00 007 123456789 1.0 0.0 10.01 1_000",
         "a.b.c.d[e](f)",
+        // Greater-than runs ('>' never fuses with another '>', only with a following '=')
+        ">>",
+        ">>>",
+        ">>=",
+        ">>>=",
+        "> >",
+        "a >> b; x >>= 1; y>>>z",
+        "Vec<Vec<$T>>; Map<K, Vec<Vec<V>>>",
         // FatArrow
         "=>",
         "x => x + 1; fn f(int a) => a;",
@@ -289,17 +297,43 @@ TEST(ReferenceLexer, UnterminatedStrings){
     EXPECT_EQ(inv_ref("\""), (TokenVec{{1, K::Error}, {0, K::Eof}}));
 
     // Unterminated string swallows everything after it.
-    EXPECT_EQ(inv_ref("\"a // b\n/* c"), (TokenVec{{static_cast<vela::lex::LexPos>(sizeof("\"a // b\n/* c") - 1), K::Error}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("\"a // b\n/* c"), (TokenVec{{static_cast<LexPos>(sizeof("\"a // b\n/* c") - 1), K::Error}, {0, K::Eof}}));
 }
 
 TEST(ReferenceLexer, Operators) {
-    EXPECT_EQ(filter_non_trivia("== != <= >= << >> && || -> =>"), (KindsVec{K::EqEq, K::ExclEq, K::LtEq, K::GtEq, K::LtLt, K::GtGt, K::AmpAmp, K::PipePipe, K::Arrow, K::FatArrow, K::Eof}));
+    // ">>" is deliberately absent: it is not an operator at the lexer level (see GreaterThanIsNeverFused).
+    EXPECT_EQ(filter_non_trivia("== != <= >= << && || -> =>"), (KindsVec{K::EqEq, K::ExclEq, K::LtEq, K::GtEq, K::LtLt, K::AmpAmp, K::PipePipe, K::Arrow, K::FatArrow, K::Eof}));
     EXPECT_EQ(kinds("a<b"), (KindsVec{K::Identifier, K::Lt, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("x=y"), (KindsVec{K::Identifier, K::Assign, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("= ="), (KindsVec{K::Assign, K::SpaceTrivia, K::Assign, K::Eof}));
     EXPECT_EQ(kinds("& &"), (KindsVec{K::Amp, K::SpaceTrivia, K::Amp, K::Eof}));
     EXPECT_EQ(kinds("!x"), (KindsVec{K::Excl, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("a==!b"), (KindsVec{K::Identifier, K::EqEq, K::Excl, K::Identifier, K::Eof}));
+}
+
+// The lexer should never fuse ">>".
+TEST(ReferenceLexer, GreaterThanIsNeverFused) {
+    EXPECT_EQ(inv_ref(">>"), (TokenVec{{1, K::Gt}, {1, K::Gt}, {0, K::Eof}}));
+    EXPECT_EQ(kinds(">>>"), (KindsVec{K::Gt, K::Gt, K::Gt, K::Eof}));
+    EXPECT_EQ(kinds("a>>b"), (KindsVec{K::Identifier, K::Gt, K::Gt, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("Vec<Vec<$T>>"), (KindsVec{K::Identifier, K::Lt, K::Identifier, K::Lt, K::Dollar, K::Identifier, K::Gt, K::Gt, K::Eof}));
+
+    EXPECT_EQ(kinds("> >"), (KindsVec{K::Gt, K::SpaceTrivia, K::Gt, K::Eof}));
+
+    // '>' still pairs with a following '=', and that is the only pair it forms.
+    EXPECT_EQ(kinds(">>="), (KindsVec{K::Gt, K::GtEq, K::Eof}));
+    EXPECT_EQ(kinds(">>>="), (KindsVec{K::Gt, K::Gt, K::GtEq, K::Eof}));
+
+    EXPECT_EQ(kinds("->>"), (KindsVec{K::Arrow, K::Gt, K::Eof}));
+    EXPECT_EQ(kinds("=>>"), (KindsVec{K::FatArrow, K::Gt, K::Eof}));
+    EXPECT_EQ(inv_ref("->>="), (TokenVec{{2, K::Arrow}, {2, K::GtEq}, {0, K::Eof}}));
+    EXPECT_EQ(kinds("->>a"), (KindsVec{K::Arrow, K::Gt, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("=>>a"), (KindsVec{K::FatArrow, K::Gt, K::Identifier, K::Eof}));
+    EXPECT_EQ(inv_ref("-->>"), (TokenVec{{1, K::Minus}, {2, K::Arrow}, {1, K::Gt}, {0, K::Eof}}));
+
+    EXPECT_EQ(kinds(R"(">>")"), (KindsVec{K::StringLiteral, K::Eof}));
+    EXPECT_EQ(kinds("// >>"), (KindsVec{K::CommentTrivia, K::Eof}));
+    EXPECT_EQ(kinds("/* >> */"), (KindsVec{K::MultilineCommentTrivia, K::Eof}));
 }
 
 TEST(ReferenceLexer, MalformedOperatorChains) {
@@ -310,13 +344,10 @@ TEST(ReferenceLexer, MalformedOperatorChains) {
     EXPECT_EQ(inv_ref("&&&"), (TokenVec{{3, K::Error}, {0, K::Eof}}));
 
     // Arrow participates in the same rule: "->" directly followed by another operator is malformed.
-    EXPECT_EQ(inv_ref("->>"), (TokenVec{{3, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("->="), (TokenVec{{3, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("->=="), (TokenVec{{4, K::Error}, {0, K::Eof}}));
-    EXPECT_EQ(inv_ref("->>="), (TokenVec{{4, K::Error}, {0, K::Eof}}));
 
     // FatArrow participates in the same rule: "=>" directly followed by (or directly following) another operator is malformed.
-    EXPECT_EQ(inv_ref("=>>"), (TokenVec{{3, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("=>="), (TokenVec{{3, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("==>"), (TokenVec{{3, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("<=>"), (TokenVec{{3, K::Error}, {0, K::Eof}}));
@@ -330,15 +361,12 @@ TEST(ReferenceLexer, MalformedOperatorChains) {
 
     // A leading '=' or '-' that is not part of the pair stays on its own.
     EXPECT_EQ(inv_ref("-=>"), (TokenVec{{1, K::Minus}, {2, K::FatArrow}, {0, K::Eof}}));
-    EXPECT_EQ(kinds("=>>a"), (KindsVec{K::Error, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("=>= =>"), (KindsVec{K::Error, K::SpaceTrivia, K::FatArrow, K::Eof}));
 
     // The malformed block starts at the '-' only when "->" itself starts it; a leading lone '-' is still Minus.
-    EXPECT_EQ(inv_ref("-->>"), (TokenVec{{1, K::Minus}, {3, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("-->="), (TokenVec{{1, K::Minus}, {3, K::Error}, {0, K::Eof}}));
 
     // Lexing resumes after the malformed block.
-    EXPECT_EQ(kinds("->>a"), (KindsVec{K::Error, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("->= ->"), (KindsVec{K::Error, K::SpaceTrivia, K::Arrow, K::Eof}));
 }
 
@@ -374,7 +402,7 @@ TEST(ReferenceLexer, Arrow) {
     EXPECT_EQ(kinds("->&&"), (KindsVec{K::Arrow, K::AmpAmp, K::Eof}));
     EXPECT_EQ(kinds("==->"), (KindsVec{K::EqEq, K::Arrow, K::Eof}));
     EXPECT_EQ(kinds("<=->"), (KindsVec{K::LtEq, K::Arrow, K::Eof}));
-    EXPECT_EQ(kinds(">>->"), (KindsVec{K::GtGt, K::Arrow, K::Eof}));
+    EXPECT_EQ(kinds(">>->"), (KindsVec{K::Gt, K::Gt, K::Arrow, K::Eof}));
     EXPECT_EQ(kinds("->!x"), (KindsVec{K::Arrow, K::Excl, K::Identifier, K::Eof}));
 
     EXPECT_EQ(filter_non_trivia("fn add(int a, int b) -> int { }"),
@@ -594,9 +622,9 @@ TEST(ReferenceLexer, CarriageReturnBeforeNewlineBelongsToComment) {
 }
 
 TEST(ReferenceLexer, LineCommentBodiesAreOpaque) {
-    EXPECT_EQ(inv_ref("// \"not a string"), (TokenVec{{static_cast<vela::lex::LexPos>(sizeof("// \"not a string") - 1), K::CommentTrivia}, {0, K::Eof}}));
-    EXPECT_EQ(inv_ref("// if == 1.5 ;"), (TokenVec{{static_cast<vela::lex::LexPos>(sizeof("// if == 1.5 ;") - 1), K::CommentTrivia}, {0, K::Eof}}));
-    EXPECT_EQ(inv_ref("// \xff\x80:?@#\\ /* "), (TokenVec{{static_cast<vela::lex::LexPos>(sizeof("// \xff\x80:?@#\\ /* ") - 1), K::CommentTrivia}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("// \"not a string"), (TokenVec{{static_cast<LexPos>(sizeof("// \"not a string") - 1), K::CommentTrivia}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("// if == 1.5 ;"), (TokenVec{{static_cast<LexPos>(sizeof("// if == 1.5 ;") - 1), K::CommentTrivia}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("// \xff\x80:?@#\\ /* "), (TokenVec{{static_cast<LexPos>(sizeof("// \xff\x80:?@#\\ /* ") - 1), K::CommentTrivia}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref(std::string_view("//\0x", 4)), (TokenVec{{4, K::CommentTrivia}, {0, K::Eof}}));
 
     // A trailing backslash does not continue the comment onto the next line.
@@ -608,7 +636,7 @@ TEST(ReferenceLexer, BlockComments) {
     EXPECT_EQ(inv_ref("/**/"), (TokenVec{{4, K::MultilineCommentTrivia}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("/***/"), (TokenVec{{5, K::MultilineCommentTrivia}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("/* * / */"), (TokenVec{{9, K::MultilineCommentTrivia}, {0, K::Eof}}));
-    EXPECT_EQ(inv_ref("/* a\nb */ x"), (TokenVec{{static_cast<vela::lex::LexPos>(sizeof("/* a\nb */") - 1), K::MultilineCommentTrivia}, {1, K::SpaceTrivia}, {1, K::Identifier}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("/* a\nb */ x"), (TokenVec{{static_cast<LexPos>(sizeof("/* a\nb */") - 1), K::MultilineCommentTrivia}, {1, K::SpaceTrivia}, {1, K::Identifier}, {0, K::Eof}}));
     EXPECT_EQ(kinds("x/*c*/y"), (KindsVec{K::Identifier, K::MultilineCommentTrivia, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("a/**/b"), (KindsVec{K::Identifier, K::MultilineCommentTrivia, K::Identifier, K::Eof}));
 }
@@ -625,7 +653,7 @@ TEST(ReferenceLexer, BlockCommentEdgeCases) {
     EXPECT_EQ(kinds("/* /* */ */"), (KindsVec{K::MultilineCommentTrivia, K::SpaceTrivia, K::Star, K::Slash, K::Eof}));
 
     // Line comment marker inside a block comment does nothing special.
-    EXPECT_EQ(inv_ref("/* // */x"), (TokenVec{{static_cast<vela::lex::LexPos>(sizeof("/* // */") - 1), K::MultilineCommentTrivia}, {1, K::Identifier}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("/* // */x"), (TokenVec{{static_cast<LexPos>(sizeof("/* // */") - 1), K::MultilineCommentTrivia}, {1, K::Identifier}, {0, K::Eof}}));
 
     // Block comment marker inside line comment does nothing special.
     EXPECT_EQ(kinds("// /* \nx */"), (KindsVec{K::CommentTrivia, K::NewlineTrivia, K::Identifier, K::SpaceTrivia, K::Star, K::Slash, K::Eof}));
@@ -635,7 +663,7 @@ TEST(ReferenceLexer, UnterminatedBlockCommentsRunToEof) {
     EXPECT_EQ(inv_ref("/*"), (TokenVec{{2, K::MultilineCommentTrivia}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("/* abc"), (TokenVec{{6, K::MultilineCommentTrivia}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("/* abc *"), (TokenVec{{8, K::MultilineCommentTrivia}, {0, K::Eof}}));
-    EXPECT_EQ(inv_ref("x /* a\n\"b"), (TokenVec{{1, K::Identifier}, {1, K::SpaceTrivia}, {static_cast<vela::lex::LexPos>(sizeof("/* a\n\"b") - 1), K::MultilineCommentTrivia}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("x /* a\n\"b"), (TokenVec{{1, K::Identifier}, {1, K::SpaceTrivia}, {static_cast<LexPos>(sizeof("/* a\n\"b") - 1), K::MultilineCommentTrivia}, {0, K::Eof}}));
 }
 
 TEST(ReferenceLex, SlashIsStillDivisionOperatorOutsideOfCommentContext) {
@@ -748,6 +776,16 @@ TEST(Differential, FatArrowAtEveryAlignment) {
     for (std::size_t shift = 0; shift <= 2 * sizeof(backend::SimdWord) + 1; ++shift) {
         const std::string pad(shift, ' ');
         for (const std::string_view tail : {"=>", "a=>b", "=>=", "==>", "=>>", "<=>", "=>=>", "->=>"}) {
+            ASSERT_TRUE(same_as_reference(pad + std::string(tail))) << "shift=" << shift << " tail=" << tail;
+        }
+    }
+}
+
+// Adjacent '>' bytes must stay separate Gt tokens wherever they land relative to a SIMD block boundary.
+TEST(Differential, GreaterThanRunsAtEveryAlignment) {
+    for (std::size_t shift = 0; shift <= 2 * sizeof(backend::SimdWord) + 1; ++shift) {
+        const std::string pad(shift, ' ');
+        for (const std::string_view tail : {">>", ">>>", ">>=", ">>>=", "->>", "=>>", "Vec<Vec<$T>>"}) {
             ASSERT_TRUE(same_as_reference(pad + std::string(tail))) << "shift=" << shift << " tail=" << tail;
         }
     }
