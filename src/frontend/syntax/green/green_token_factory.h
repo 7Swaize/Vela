@@ -41,6 +41,8 @@ namespace vela::parse {
 
         GreenTokenFactory(const GreenTokenFactory &) = delete;
         GreenTokenFactory &operator=(const GreenTokenFactory &) = delete;
+        GreenTokenFactory(GreenTokenFactory &&) = default;
+        GreenTokenFactory &operator=(GreenTokenFactory &&) = delete;
 
         GreenRef<const GreenToken> fixed(NodeKind kind,
                                          const GreenNode *leading = nullptr,

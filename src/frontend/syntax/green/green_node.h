@@ -22,6 +22,12 @@ namespace vela::parse {
 #undef X
     };
 
+    // This just allows us to avoid having to put a static constexpr 'kKind' member on each concrete instance.
+    template <typename T> struct GreenKindOf;
+#define X(Kind) template <> struct GreenKindOf<Green##Kind> { static constexpr NodeKind value = NodeKind::Kind; };
+    VELA_NONTERMINAL_SYNTAX_NODE_KINDS(X)
+#undef X
+
     enum class NodeFlags : uint16_t {
         None = 0,
         IsNotMissing = 1 << 0,
@@ -66,8 +72,6 @@ namespace vela::parse {
         // 1. This simplifies the API. Removes unneeded ref-count increment and decrements, and it's just simpler to use.
         // 2. It simplifies the refactor.
         virtual const GreenNode *slot(int index) const = 0;
-
-        virtual NodeKind underlyingKind() const { return NodeKind::UndefinedSyntax; }
 
         int slotCount() const {
             // It is highly unlikely we have a node with more than 4096 slots.
@@ -260,7 +264,7 @@ namespace vela::parse {
         GreenTrivia(NodeKind kind, std::string_view text, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
             : GreenNode(kind, std::move(diagnostics)), m_text(text)
         {
-            setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::IsNotMissing | NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
+            setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
             setFullWidth(static_cast<NodePos>(text.size()));
         }
 
@@ -290,7 +294,7 @@ namespace vela::parse {
             : GreenNode(kind, std::move(diagnostics)), m_internedText(m_internedText),
               m_leading(std::move(leading)), m_trailing(std::move(trailing))
         {
-            setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::IsNotMissing | NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
+            setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
             setFullWidth(static_cast<NodePos>(m_internedText.size));
 
             if (m_leading != nullptr) {
@@ -340,7 +344,7 @@ namespace vela::parse {
             }
 
             const GreenNode *ref = m_slots[static_cast<std::size_t>(index)].get();
-            assert(ref->m_refCount > 0);
+            assert(ref == nullptr || ref->m_refCount > 0);
 
             return ref;
         }
@@ -369,6 +373,18 @@ namespace vela::parse {
 
     class GreenNodeList : public GreenNode {
     public:
+        GreenNodeList(NodeKind kind, std::vector<GreenRef<const GreenNode>> slots, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+            : GreenNode(kind, std::move(diagnostics)), m_slots(std::move(slots))
+        {
+            setSlotCount(static_cast<int>(m_slots.size()));
+            for (const GreenRef<const GreenNode> &ref : m_slots) {
+                if (ref != nullptr) {
+                    adjustFlagsAndWidth(ref.get());
+                }
+            }
+
+        }
+
         const GreenNode *slot(int index) const override {
             if (VELA_UNLIKELY(index < 0 || index >= static_cast<int>(m_slots.size()))) {
                 return nullptr;
@@ -386,31 +402,17 @@ namespace vela::parse {
             }
         }
 
-        NodeKind underlyingKind() const override { return m_underlyingKind; }
-
     protected:
-        GreenNodeList(NodeKind kind, NodeKind underlyingKind, std::vector<GreenRef<const GreenNode>> slots, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNode(kind, std::move(diagnostics)), m_slots(std::move(slots)), m_underlyingKind(underlyingKind)
-        {
-            setSlotCount(static_cast<int>(m_slots.size()));
-            for (const GreenRef<const GreenNode> &ref : m_slots) {
-                if (ref != nullptr) {
-                    adjustFlagsAndWidth(ref.get());
-                }
-            }
-        }
-
         int slotCountSlow() const override { return static_cast<int>(m_slots.size()); }
 
     private:
         std::vector<GreenRef<const GreenNode>> m_slots;
-        NodeKind m_underlyingKind;
     };
 
     class GreenTriviaList final : public GreenNodeList {
     public:
         explicit GreenTriviaList(std::vector<GreenRef<const GreenNode>> slots)
-            : GreenNodeList(NodeKind::ListSyntax, NodeKind::UndefinedSyntax, std::move(slots)) { }
+            : GreenNodeList(NodeKind::ListSyntax, std::move(slots)) { }
     };
 } // namespace vela::parse
 

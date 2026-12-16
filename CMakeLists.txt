@@ -136,9 +136,11 @@ add_library(vela_parser STATIC
     src/frontend/syntax/green/green_node.cc
     src/frontend/syntax/green/green_node.h
     src/frontend/syntax/green/green_node_factory.h
+    src/frontend/syntax/green/green_node_factory.cc
     src/frontend/syntax/green/green_node_fwds.h
     src/frontend/syntax/green/green_nonterminals.h
     src/frontend/syntax/green/green_token_factory.h
+    src/frontend/syntax/green/green_token_factory.cc
 )
 target_include_directories(vela_parser PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/frontend)
 target_link_libraries(vela_parser
