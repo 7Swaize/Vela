@@ -15,6 +15,8 @@ namespace vela::parse {
     // A lossy cache (i.e. no probing or other special collision-handling mechanisms). When we have a collision
     // on a slot, we just override with the newer value. This essentially follows the same methodology that roslyn uses.
     // See ref: https://github.com/dotnet/roslyn/blob/main/src/Compilers/Core/Portable/Syntax/InternalSyntax/SyntaxNodeCache.cs
+    //
+    // TODO: At some point I want to see the cache-hit rate.
     class GreenNodeFactory {
     public:
         GreenNodeFactory() = default;
