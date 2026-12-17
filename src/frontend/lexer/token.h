@@ -26,6 +26,8 @@ namespace vela::lex {
     X(KwConcept, "concept")       \
     X(KwMatch, "match")           \
     X(KwOperator, "operator")     \
+    X(KwUsing, "using")           \
+    X(KwNamespace, "namespace")   \
     X(KwStruct, "struct")         \
     X(KwClass, "class")           \
     X(KwFn, "fn")                 \
@@ -52,6 +54,8 @@ namespace vela::lex {
     X(RBrace, "}")                \
     X(Comma, ",")                 \
     X(Dot, ".")                   \
+    X(Qmark, "?")                 \
+    X(Colon, ":")                 \
     X(Semicolon, ";")             \
     X(Plus, "+")                  \
     X(Minus, "-")                 \
@@ -67,6 +71,7 @@ namespace vela::lex {
     X(Lt, "<")                    \
     X(Gt, ">")                    \
     X(Assign, "=")                \
+    X(ColonColon, ":")            \
     X(AmpAmp, "&&")               \
     X(PipePipe, "||")             \
     X(EqEq, "==")                 \
@@ -89,6 +94,8 @@ namespace vela::lex {
     X('[', LBracket)                             \
     X(']', RBracket)                             \
     X(',', Comma)                                \
+    X('?', Qmark)                                \
+    X(':', Colon)                                \
     X(';', Semicolon)                            \
     X('+', Plus)                                 \
     X('-', Minus)                                \

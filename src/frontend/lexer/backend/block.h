@@ -8,7 +8,7 @@
 
 namespace vela::lex {
     constexpr inline uint8_t kIndentBits = 0x0F;
-    constexpr inline uint8_t kPunctBits = 0x70;
+    constexpr inline uint8_t kPunctBits = 0xF0;
     constexpr inline uint8_t kDigitBits = 0x08;
 
     enum class ExecutionContext : uint8_t {

@@ -2,6 +2,7 @@
 #define VELA_TABLE_GEN_H
 
 #include <array>
+#include <cstdint>
 #include <string_view>
 
 namespace vela::lex {
@@ -18,16 +19,42 @@ namespace vela::lex::detail {
         std::string_view members;
     };
 
+    // ASCII grid used for classification.
+    // Each class bit in kRects is a rectangle: (set of rows) x (set of columns).
+    //
+    //        0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F   <- column (low nibble)
+    //   2 |  SP !  "  #  $  %  &  '  (  )  *  +  ,  -  .  /
+    //   3 |  0  1  2  3  4  5  6  7  8  9  :  ;  <  =  >  ?
+    //   4 |  @  A  B  C  D  E  F  G  H  I  J  K  L  M  N  O
+    //   5 |  P  Q  R  S  T  U  V  W  X  Y  Z  [  \  ]  ^  _
+    //   6 |  `  a  b  c  d  e  f  g  h  i  j  k  l  m  n  o
+    //   7 |  p  q  r  s  t  u  v  w  x  y  z  {  |  }  ~  DEL
+    //   ^
+    //   row (high nibble)
+    //
+    //
+    // Updated representation of class bit per cell ('.' = no class).
+    //
+    //        0  1  2  3  4  5  6  7  8  9  A  B  C  D  E  F
+    //   2 |  .  4  .  .  4  4  4  .  4  4  4  4  4  4  4  4
+    //   3 |  3  3  3  3  3  3  3  3  3  3  7  5  5  5  5  7
+    //   4 |  .  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0
+    //   5 |  1  1  1  1  1  1  1  1  1  1  1  6  .  6  6  2
+    //   6 |  .  0  0  0  0  0  0  0  0  0  0  0  0  0  0  0
+    //   7 |  1  1  1  1  1  1  1  1  1  1  1  5  5  5  5  .
     inline constexpr std::array kRects = {
-            Rect{.bit = 0, .members = "ABCDEFGHIJKLMNOabcdefghijklmno"}, // ident
-            Rect{.bit = 1, .members = "PQRSTUVWXYZpqrstuvwxyz"}, // ident
-            Rect{.bit = 2, .members = "_"}, // ident
-            Rect{.bit = 3, .members = "0123456789"}, // ident
-            Rect{.bit = 4, .members = "!$%&()*+,-./"}, // punct
-            Rect{.bit = 5, .members = ";<=>{|}~"}, // punct
-            Rect{.bit = 6, .members = "[]^"} // punct
+        Rect{.bit = 0, .members = "ABCDEFGHIJKLMNOabcdefghijklmno"}, // ident
+        Rect{.bit = 1, .members = "PQRSTUVWXYZpqrstuvwxyz"}, // ident
+        Rect{.bit = 2, .members = "_"}, // ident
+        Rect{.bit = 3, .members = "0123456789"}, // ident
+        Rect{.bit = 4, .members = "!$%&()*+,-./"}, // punct
+        Rect{.bit = 5, .members = ";<=>{|}~"}, // punct
+        Rect{.bit = 6, .members = "[]^"}, // punct
+        Rect{.bit = 7, .members = ":?"} // punct
     };
 
+    // Whitespace is not part of the main table, since a proper (non-overlapping) rectangle
+    // cannot be formed over the needed characters.
     inline constexpr std::string_view kWhiteSpace = " \t\n\r";
 
     consteval NibblesTable compute_tables() {

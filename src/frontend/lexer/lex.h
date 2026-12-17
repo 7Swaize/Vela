@@ -3,9 +3,9 @@
 
 #include <vector>
 
-#include "../source_buffer.h"
 #include "token.h"
 #include "backend/select.h"
+#include "frontend/source_buffer.h"
 
 namespace vela::lex {
     class Lexer {

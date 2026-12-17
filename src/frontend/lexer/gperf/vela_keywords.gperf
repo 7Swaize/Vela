@@ -38,6 +38,8 @@ comptime, TokenKind::KwComptime
 concept, TokenKind::KwConcept
 match, TokenKind::KwMatch
 operator, TokenKind::KwOperator
+using, TokenKind::KwUsing
+namespace, TokenKind::KwNamespace
 struct, TokenKind::KwStruct
 class, TokenKind::KwClass
 fn, TokenKind::KwFn

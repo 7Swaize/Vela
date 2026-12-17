@@ -8,6 +8,23 @@
 
 #include "preprocessor.h"
 
+#if defined(_WIN32)
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
+#elif defined(__linux__)
+    #ifndef _GNU_SOURCE
+        #define _GNU_SOURCE
+    #endif
+    #include <pthread.h>
+#elif defined(__APPLE__)
+    #include <pthread.h>
+#endif
+
 namespace vela::shared {
     namespace detail {
         template <typename T>
@@ -17,17 +34,12 @@ namespace vela::shared {
         }
 
 #if defined(_WIN32)
-#include <memoryapi.h>
         static std::uintptr_t query_stack_low() {
             MEMORY_BASIC_INFORMATION mbi;
             VirtualQuery(&mbi, &mbi, sizeof(mbi));
             return reinterpret_cast<std::uintptr_t>(mbi.AllocationBase);
         }
 #elif defined(__linux__)
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#include <pthread.h>
         // See ref: https://stackoverflow.com/questions/79244268/linux-how-to-get-lowest-possible-stack-address
         //          https://man7.org/linux/man-pages/man3/pthread_getattr_np.3.html
         static std::uintptr_t query_stack_low() {
@@ -44,7 +56,6 @@ namespace vela::shared {
             return reinterpret_cast<std::uintptr_t>(stackaddr);
         }
 #elif defined(__APPLE__)
-#include <pthread.h>
         // See ref: https://stackoverflow.com/questions/3230815/how-do-i-find-the-base-address-and-size-of-the-stack-on-macos-x
         static std::uintptr_t query_stack_low() {
             pthread_t pt = pthread_self();

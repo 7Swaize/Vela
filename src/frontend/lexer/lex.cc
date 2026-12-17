@@ -150,6 +150,8 @@ namespace vela::lex {
                 return TokenKind::GtEq;
             case '-':
                 return TokenKind::Arrow;
+            case ':':
+                return TokenKind::ColonColon;
             default:
                 return TokenKind::Error;
         }

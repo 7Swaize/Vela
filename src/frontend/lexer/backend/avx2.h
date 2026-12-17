@@ -106,12 +106,12 @@ namespace vela::lex::avx2 {
 
         // Two character operators
         uint32_t c_eq = eq(in, '='), c_lt = eq(in, '<'), c_gt = eq(in, '>'), c_ex = eq(in, '!');
-        uint32_t c_am = eq(in, '&'), c_pi = eq(in, '|'), c_ds = eq(in, '-');
+        uint32_t c_am = eq(in, '&'), c_pi = eq(in, '|'), c_ds = eq(in, '-'), c_co = eq(in, ':');
         uint32_t n_eq = eq(next, '='), n_lt = eq(next, '<'), n_gt = eq(next, '>');
-        uint32_t n_am = eq(next, '&'), n_pi = eq(next, '|');
+        uint32_t n_am = eq(next, '&'), n_pi = eq(next, '|'), n_co = eq(next, ':');
         uint32_t pair = ((c_eq | c_lt | c_gt | c_ex) & n_eq) | (c_am & n_am) | (c_pi & n_pi)
-                        | (c_lt & n_lt) | (c_ds & n_gt) | (c_eq & n_gt);
-        pair &= punct;
+                        | (c_lt & n_lt) | (c_ds & n_gt) | (c_eq & n_gt) | (c_co & n_co);
+        pair &= punct; // drop any pairs inside a string or comment
 
         uint32_t second = (pair << 1) | state.pair_carry;
         state.pair_carry = pair >> 31;
