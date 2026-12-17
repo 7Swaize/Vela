@@ -15,6 +15,50 @@ namespace vela::shared {
             using std::to_string;
             return to_string(std::forward<T>(t));
         }
+
+#if defined(_WIN32)
+#include <memoryapi.h>
+        static std::uintptr_t query_stack_low() {
+            MEMORY_BASIC_INFORMATION mbi;
+            VirtualQuery(&mbi, &mbi, sizeof(mbi));
+            return reinterpret_cast<std::uintptr_t>(mbi.AllocationBase);
+        }
+#elif defined(__linux__)
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <pthread.h>
+        // See ref: https://stackoverflow.com/questions/79244268/linux-how-to-get-lowest-possible-stack-address
+        //          https://man7.org/linux/man-pages/man3/pthread_getattr_np.3.html
+        static std::uintptr_t query_stack_low() {
+            pthread_attr_t attr;
+            void* stackaddr;
+            size_t stacksize;
+
+            // A 'pthread_t' reference exists in the thread control block and necessarily exists for the duration of this call.
+            // On x86_64 this exists in the region addressed by the '%fs' segment register.
+            if (pthread_getattr_np(pthread_self(), &attr) != 0) return 1;
+            if (pthread_attr_getstack(&attr, &stackaddr, &stacksize) != 0) return 1;
+            pthread_attr_destroy(&attr);
+
+            return reinterpret_cast<std::uintptr_t>(stackaddr);
+        }
+#elif defined(__APPLE__)
+#include <pthread.h>
+        // See ref: https://stackoverflow.com/questions/3230815/how-do-i-find-the-base-address-and-size-of-the-stack-on-macos-x
+        static std::uintptr_t query_stack_low() {
+            pthread_t pt = pthread_self();
+
+            // 'pthread_get_stackaddr_np' returns highest memory address of thread's stack, therefore, we must subtract.
+            return reinterpret_cast<std::uintptr_t>(pthread_get_stackaddr_np(pt)) - static_cast<std::uintptr_t>(pthread_get_stacksize_np(pt));
+        }
+#endif
+
+        // This number is just an educated guess for all normal cases. A more "safe" guess would be like 128-256 KB.
+        // But, lets say we are on MacOS and total stack size for worker threads is 512 KB. 64 KB is already 1/8
+        // of the total stack space.
+        inline constexpr std::size_t max_speculative_stack_frame_size = 64 * 1024;
+        static thread_local std::uintptr_t g_stack_limit = query_stack_low() + static_cast<std::uintptr_t>(max_speculative_stack_frame_size);
     } // namespace detail
 
     // clang-format off
@@ -52,7 +96,12 @@ namespace vela::shared {
         return value.has_value() ? value->size() : 0;
     }
 
-    // https://www.cppstories.com/2019/02/2lines3featuresoverload.html/
+    VELA_FORCE_INLINE bool sufficient_stack_space_remains() {
+        char probe;
+        return reinterpret_cast<std::uintptr_t>(&probe) < detail::g_stack_limit;
+    }
+
+    // See ref: https://www.cppstories.com/2019/02/2lines3featuresoverload.html/
     template <typename... Ts>
     struct overload : Ts... { using Ts::operator()...; };
 
