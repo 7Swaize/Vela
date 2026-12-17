@@ -24,6 +24,8 @@ namespace vela::parse {
     X(KwConceptToken)                          \
     X(KwMatchToken)                            \
     X(KwOperatorToken)                         \
+    X(KwUsingToken)                            \
+    X(KwNamespaceToken)                        \
     X(KwStructToken)                           \
     X(KwClassToken)                            \
     X(KwFnToken)                               \
@@ -50,6 +52,8 @@ namespace vela::parse {
     X(RBraceToken)                             \
     X(CommaToken)                              \
     X(DotToken)                                \
+    X(QmarkToken)                              \
+    X(ColonToken)                              \
     X(SemicolonToken)                          \
     X(PlusToken)                               \
     X(MinusToken)                              \
@@ -65,6 +69,7 @@ namespace vela::parse {
     X(LtToken)                                 \
     X(GtToken)                                 \
     X(AssignToken)                             \
+    X(ColonColonToken)                         \
     X(AmpAmpToken)                             \
     X(PipePipeToken)                           \
     X(EqEqToken)                               \
@@ -82,6 +87,8 @@ namespace vela::parse {
 
 #define VELA_NONTERMINAL_SYNTAX_NODE_KINDS(X)  \
     X(CompilationUnitSyntax)                   \
+    X(UsingDirectiveSyntax)                    \
+    X(NamespaceDeclarationSyntax)              \
     X(ClassDeclarationSyntax)                  \
     X(StructDeclarationSyntax)                 \
     X(FieldDeclarationSyntax)                  \
@@ -90,11 +97,13 @@ namespace vela::parse {
     X(VariableDeclarationSyntax)               \
     X(PredefinedTypeSyntax)                    \
     X(IdentifierNameSyntax)                    \
+    X(NamespaceQualifiedNameSyntax)            \
     X(ArrayTypeSyntax)                         \
     X(BlockSyntax)                             \
     X(LocalDeclarationStatementSyntax)         \
     X(ExpressionStatementSyntax)               \
     X(IfStatementSyntax)                       \
+    X(ConditionalExpressionSyntax)             \
     X(WhileStatementSyntax)                    \
     X(ForStatementSyntax)                      \
     X(ReturnStatementSyntax)                   \

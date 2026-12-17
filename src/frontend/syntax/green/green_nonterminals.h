@@ -16,6 +16,38 @@ namespace vela::parse {
         const GreenToken *eof() const { return static_cast<const GreenToken *>(slot(1)); }
     };
 
+    class GreenUsingDirectiveSyntax final : public GreenNodeN<3> {
+    public:
+        GreenUsingDirectiveSyntax(
+            GreenRef<const GreenToken> kw,
+            GreenRef<const GreenNode> name,
+            GreenRef<const GreenToken> semicolon,
+            std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+                : GreenNodeN(NodeKind::UsingDirectiveSyntax,
+            { std::move(kw), std::move(name), std::move(semicolon) },
+                    std::move(diagnostics) ) { }
+
+        const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *name() const { return slot(1); }
+        const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(2)); }
+    };
+
+    class GreenNamespaceDeclarationSyntax final : public GreenNodeN<3> {
+    public:
+        GreenNamespaceDeclarationSyntax(
+            GreenRef<const GreenToken> kw,
+            GreenRef<const GreenNode> name,
+            GreenRef<const GreenNode> block,
+            std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+                : GreenNodeN(NodeKind::NamespaceDeclarationSyntax,
+                    { std::move(kw), std::move(name), std::move(block) },
+                    std::move(diagnostics) ) { }
+
+        const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *name() const { return slot(1); }
+        const GreenNode *block() const { return slot(2); }
+    };
+
     // ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
     class GreenClassDeclarationSyntax final : public GreenNodeN<5> {
     public:
@@ -139,6 +171,22 @@ namespace vela::parse {
         const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(0)); }
     };
 
+    class GreenNamespaceQualifiedNameSyntax final : public GreenNodeN<3> {
+    public:
+        GreenNamespaceQualifiedNameSyntax(
+            GreenRef<const GreenNode> ltype,
+            GreenRef<const GreenToken> coloncolon,
+            GreenRef<const GreenNode> rtype,
+            std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+                : GreenNodeN(NodeKind::NamespaceQualifiedNameSyntax,
+            { std::move(ltype), std::move(coloncolon),  std::move(rtype) },
+                    std::move(diagnostics) ) { }
+
+        const GreenNode *ltype() const { return slot(0); }
+        const GreenToken *coloncolon() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenNode *rtype() const { return slot(2); }
+    };
+
     class GreenArrayTypeSyntax final : public GreenNodeN<3> {
     public:
         GreenArrayTypeSyntax(
@@ -209,6 +257,26 @@ namespace vela::parse {
         const GreenNode *statement() const { return slot(4); }
         const GreenToken *kwElse() const { return static_cast<const GreenToken *>(slot(5)); }
         const GreenNode *elseStatement() const { return slot(6); }
+    };
+
+    class GreenConditionalExpressionSyntax final : public GreenNodeN<5> {
+    public:
+        GreenConditionalExpressionSyntax(
+            GreenRef<const GreenNode> condition,
+            GreenRef<const GreenToken> qmark,
+            GreenRef<const GreenNode> whenTrue,
+            GreenRef<const GreenToken> colon,
+            GreenRef<const GreenNode> whenFalse,
+            std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+                : GreenNodeN(NodeKind::ConditionalExpressionSyntax,
+                    { std::move(condition), std::move(qmark), std::move(whenTrue), std::move(colon), std::move(whenFalse) },
+                    std::move(diagnostics) ) { }
+
+        const GreenNode *condition() const { return slot(0); }
+        const GreenToken *qmark() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenNode *whenTrue() const { return slot(2); }
+        const GreenToken *colon() const { return static_cast<const GreenToken *>(slot(3)); }
+        const GreenNode *whenFalse() const { return slot(4); }
     };
 
     class GreenWhileStatementSyntax final : public GreenNodeN<5> {

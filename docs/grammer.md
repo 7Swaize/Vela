@@ -9,7 +9,8 @@ program        := declaration* EOF ;
 
 ```
 declaration    := structDecl | classDecl | funcDecl | varDecl
-                 | conceptDecl | comptimeVarDecl ;
+                 | conceptDecl | comptimeVarDecl
+                 | namespaceDecl | usingDecl ;
 
 structDecl     := "struct" IDENTIFIER templateHead? whereClause? "{" member* "}" ;
 classDecl      := "class" IDENTIFIER templateHead? whereClause? "{" member* "}" ;
@@ -23,6 +24,18 @@ templateHead   := templateParams
                  | templateArgs ;
 ```
 
+
+## Namespaces
+
+```
+namespaceDecl  := "namespace" namespaceName "{" declaration* "}" ;
+usingDecl      := "using" namespaceName ";" ;
+
+namespaceName  := IDENTIFIER ( "::" IDENTIFIER )* ;
+```
+
+
+
 ## Templates
 
 ```
@@ -35,6 +48,7 @@ templateArg    := ( type | bitwise_or ) "..."? ;
 
 whereClause    := "where" "(" expression ")" ;
 ```
+
 
 ## Concepts
 
@@ -99,7 +113,8 @@ pattern        := type | expression ;
 ```
 expression     := assignment ;
 
-assignment     := logic_or ( "=" assignment )? ;
+assignment     := conditional ( "=" assignment )? ;
+conditional    := logic_or ( "?" expression ":" conditional )? ;
 
 logic_or       := logic_and ( "||" logic_and )* ;
 logic_and      := equality ( "&&" equality )* ;
@@ -119,11 +134,11 @@ call           := primary ( "(" arguments? ")"
 
 primary        := "true" | "false" | "null" | "this"
                  | INT | FLOAT | STRING
-                 | IDENTIFIER templateArgs?
+                 | scopedName
                  | "(" expression ")"
-                 | IDENTIFIER templateArgs? "{" fieldInits? "}"
-                 | "new" IDENTIFIER templateArgs? "{" fieldInits? "}"
-                 | "new" ( primitiveType | IDENTIFIER templateArgs? ) "[" expression "]"
+                 | scopedName "{" fieldInits? "}"
+                 | "new" scopedName "{" fieldInits? "}"
+                 | "new" ( primitiveType | scopedName ) "[" expression "]"
                  | foldExpr
                  | operatorRef
                  | packLiteral
@@ -156,7 +171,8 @@ range          := logic_or? ".." logic_or? ;
 returnType     := type | "void" ;
 type           := typeAtom ( "[" ( expression | range ) "]" )? ( "[" "]" )? ;
 typeAtom       := primitiveType | typeName | typeVariable ;
-typeName       := IDENTIFIER templateArgs? ( "." IDENTIFIER )* ;
+typeName       := scopedName ( "." IDENTIFIER )* ;
+scopedName     := IDENTIFIER templateArgs? ( "::" IDENTIFIER templateArgs? )* ;
 typeVariable   := typeName? "$" IDENTIFIER? templateArgs? ;
 primitiveType  := "int" | "float" | "bool" | "string" ;
 
@@ -168,6 +184,7 @@ argument       := expression "..."? ;
 fieldInits     := fieldInit ( "," fieldInit )* ","? ;
 fieldInit      := IDENTIFIER "=" expression ; 
 ```
+
 
 
 ## Lexical Grammar
@@ -185,14 +202,16 @@ KEYWORD        := "struct" | "class" | "fn" | "if" | "else"
                  | "null" | "this" | "new" 
                  | "void"
                  | "comptime" | "concept" | "where" | "in" | "match"
+                 | "using" | "namespace"
                  | primitiveType ;
 
 PUNCTUATION    := "(" | ")" | "{" | "}" | "[" | "]" | "," | ";" | "."
                  | "+" | "-" | "*" | "/" | "%" | "!" | "~"
                  | "&" | "|" | "^" | "<" | ">" | "="
                  | "&&" | "||" | "==" | "!=" | "<=" | ">=" | "<<"
-                 | "..." | ".." | "->" | "=>" | "$" | ":" ;
+                 | "..." | ".." | "->" | "=>" | "$" | ":" | "::" | "?" ;
 ```
+
 
 
 ## Trivia

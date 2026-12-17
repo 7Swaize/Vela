@@ -92,6 +92,17 @@ namespace vela::parse {
         const ExpressionSyntax *rhs() const { return getRequiredNode<ExpressionSyntax>(2); }
     };
 
+    class ConditionalExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ConditionalExpressionSyntax, ExpressionSyntax);
+
+        const ExpressionSyntax *condition() const { return getRequiredNode<ExpressionSyntax>(0); }
+        const SyntaxToken *qmark() const { return getRequiredNode<SyntaxToken>(1); }
+        const ExpressionSyntax *whenTrue() const { return getRequiredNode<ExpressionSyntax>(2); }
+        const SyntaxToken *colon() const { return getRequiredNode<SyntaxToken>(3); }
+        const ExpressionSyntax *whenFalse() const { return getRequiredNode<ExpressionSyntax>(4); }
+    };
+
     class AssignmentExpressionSyntax final : public ExpressionSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(AssignmentExpressionSyntax, ExpressionSyntax);
@@ -402,6 +413,24 @@ namespace vela::parse {
         VELA_SYNTAX_NODE_CTOR(StructDeclarationSyntax, TypeDeclarationSyntax);
     };
 
+    class UsingDirectiveSyntax final : public MemberDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(UsingDirectiveSyntax, MemberDeclarationSyntax);
+
+        const SyntaxToken *kwUsing() const { return getRequiredNode<SyntaxToken>(0); }
+        const TypeSyntax *name() const { return getRequiredNode<TypeSyntax>(1); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    class NamespaceDeclarationSyntax final : public MemberDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(NamespaceDeclarationSyntax, MemberDeclarationSyntax);
+
+        const SyntaxToken *kwNamespace() const { return getRequiredNode<SyntaxToken>(0); }
+        const TypeSyntax *name() const { return getRequiredNode<TypeSyntax>(1); }
+        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(2); }
+    };
+
     // type '.' IDENTIFIER — e.g. C.Elem. The right side is an IdentifierNameSyntax or a TemplateNameSyntax.
     class QualifiedNameSyntax final : public TypeSyntax {
     public:
@@ -410,6 +439,16 @@ namespace vela::parse {
         const TypeSyntax *left() const { return getRequiredNode<TypeSyntax>(0); }
         const SyntaxToken *dot() const { return getRequiredNode<SyntaxToken>(1); }
         const TypeSyntax *right() const { return getRequiredNode<TypeSyntax>(2); }
+    };
+
+    // type '::' IDENTIFIER templateArgs?
+    class NamespaceQualifiedNameSyntax final : public TypeSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(NamespaceQualifiedNameSyntax, TypeSyntax);
+
+        const TypeSyntax *ltype() const { return getRequiredNode<TypeSyntax>(0); }
+        const SyntaxToken *coloncolon() const { return getRequiredNode<SyntaxToken>(1); }
+        const TypeSyntax *rtype() const { return getRequiredNode<TypeSyntax>(2); }
     };
 
     // type '[' ( expression | range ) ']' — e.g. Ts[0], Ts[1..]
