@@ -28,8 +28,8 @@ namespace vela::parse {
         m_changes.erase(std::next(out), m_changes.end());
     }
 
-    NormalizedChangeCollection NormalizedChangeCollection::lexAot(lex::Lexer lexer) const {
-        std::int64_t srcSize = static_cast<std::int64_t>(lexer.src().rawSize());
+    NormalizedChangeCollection NormalizedChangeCollection::lexAot(const lex::GreenLexer &lexer) const {
+        std::int64_t srcSize = static_cast<std::int64_t>(lexer.underlyingLexer().src().rawSize());
         std::int64_t cumulativeShift = 0;
 
         for (const TextChangeRange &change : m_changes) {
@@ -42,8 +42,8 @@ namespace vela::parse {
     }
 
     // Addresses normalization mentioned here in ctor: https://github.com/dotnet/roslyn/blob/main/src/Compilers/CSharp/Portable/Parser/Blender.cs
-    Blender::Blender(lex::Lexer lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes)
-        : m_lexer(lexer), m_arena(arena), m_changeDelta(0)
+    Blender::Blender(const lex::GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes)
+        : m_arena(arena), m_changeDelta(0)
     {
         if (oldTree != nullptr && !changes.empty()) {
             m_changes = std::make_shared<const NormalizedChangeCollection>(

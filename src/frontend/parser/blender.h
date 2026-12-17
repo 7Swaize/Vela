@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "frontend/syntax/green/green_node_fwds.h"
-#include "lexer/lex.h"
+#include "lexer/green/green_lex.h"
 #include "shared/allocators.h"
 #include "shared/helpers.h"
 #include "syntax/syntax_node.h"
@@ -85,7 +85,7 @@ namespace vela::parse {
         // token by token as we would in a sequential, scalar lexer. Therefore, we just lex the whole
         // changed span AOT. Since, our lexer is so fast, it doesn't matter if some of these tokens could
         // have been reused.
-        NormalizedChangeCollection lexAot(lex::Lexer lexer) const;
+        NormalizedChangeCollection lexAot(const lex::GreenLexer &lexer) const;
 
         std::size_t size() const noexcept { return m_changes.size(); }
         bool empty() const noexcept { return m_changes.empty(); }
@@ -143,14 +143,13 @@ namespace vela::parse {
 
         class Reader {
         public:
-            Reader(lex::Lexer lexer,
-                   shared::ArenaAllocator &arena,
+            Reader(shared::ArenaAllocator &arena,
                    Cursor cursor,
                    std::shared_ptr<const NormalizedChangeCollection> changes,
                    std::size_t currChange,
                    std::int64_t changeDelta,
                    NodePos newPosition)
-                : m_lexer(lexer), m_arena(arena), m_oldTreeCursor(cursor), m_changes(std::move(changes)),
+                : m_arena(arena), m_oldTreeCursor(cursor), m_changes(std::move(changes)),
                   m_currChange(currChange), m_changeDelta(changeDelta), m_newPosition(newPosition) { }
 
             BlendedNode readNodeOrToken();
@@ -169,7 +168,6 @@ namespace vela::parse {
 
             BlendedNode createBlendedNode(const GreenNode *green) const;
 
-            lex::Lexer m_lexer;
             shared::ArenaAllocator &m_arena;
             Cursor m_oldTreeCursor;
             std::shared_ptr<const NormalizedChangeCollection> m_changes;
@@ -180,22 +178,20 @@ namespace vela::parse {
         };
 
     public:
-        Blender(lex::Lexer lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes);
+        Blender(const lex::GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes);
 
     private:
-        Blender(lex::Lexer lexer,
-                shared::ArenaAllocator &arena,
+        Blender(shared::ArenaAllocator &arena,
                 Cursor oldTreeCursor,
                 std::shared_ptr<const NormalizedChangeCollection> changes,
                 std::size_t currChange,
                 std::int64_t changeDelta,
                 NodePos newPosition)
-            : m_lexer(lexer), m_arena(arena), m_oldTreeCursor(oldTreeCursor), m_changes(std::move(changes)),
+            : m_arena(arena), m_oldTreeCursor(oldTreeCursor), m_changes(std::move(changes)),
               m_currChange(currChange), m_changeDelta(changeDelta), m_newPosition(newPosition) { }
 
         static TextChangeRange extendToAffectedRange(const SyntaxNode& oldTree, const TextChangeRange &change);
 
-        lex::Lexer m_lexer;
         shared::ArenaAllocator &m_arena;
         Cursor m_oldTreeCursor;
 

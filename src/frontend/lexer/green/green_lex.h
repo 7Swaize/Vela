@@ -19,6 +19,8 @@ namespace vela::lex {
                    parse::GreenNodeFactory &nodeFactory)
             : m_underlyingLexer(Lexer{src}), m_tokenFactory(tokenFactory), m_nodeFactory(nodeFactory) { }
 
+        Lexer &underlyingLexer() noexcept { return m_underlyingLexer; }
+
         std::vector<parse::GreenRef<const parse::GreenToken>> lex() const;
         std::vector<parse::GreenRef<const parse::GreenToken>> lex_subset(LexPos start, LexPos end) const;
 
