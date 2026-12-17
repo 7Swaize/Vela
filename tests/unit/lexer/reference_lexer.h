@@ -24,16 +24,19 @@
 //       - anything else ("12ab", "1.5x")  -> Error spanning the whole word
 //   * String: '"' ... '"'. A backslash inside a string escapes the next byte.
 //       Newlines are allowed. Unterminated -> Error from the opening quote to EOF.
-//   * Two-byte operators: == != <= >= << && || -> =>
+//   * Two-byte operators: == != <= >= << && || -> => ::
 //       ">>" is NOT an operator here: each '>' is lexed on its own as Gt, so ">>" is Gt Gt
 //       and ">>>" is Gt Gt Gt. The parser fabricates GtGt from adjacent Gt tokens where it
 //       needs one (e.g. an expression shift), which keeps closing nested templates
 //       ("A<B<C>>") trivial since the lexer never has to split a token.
 //       If an operator is immediately followed by another operator
-//       (e.g. "===", "<<<", "&&&", "->=", "<=>"), the entire byte sequence is an error,
+//       (e.g. "===", "<<<", "&&&", "->=", "<=>", ":::"), the entire byte sequence is an error,
 //       and lexing resumes at the end of the malformed operator block.
 //       Since '>' only pairs with a following '=', ">>=" is Gt then GtEq, and "->>" and "=>>"
 //       are Arrow then Gt and FatArrow then Gt (the second '>' is a lone Gt, not an operator pair).
+//       "::" is ColonColon and takes part in the chain rule like every other pair, so ":::" is a single Error
+//       (not Colon ColonColon or ColonColon Colon), while "::=", "->::" and "::->" are fine ("::=" is ColonColon
+//       then Assign). A lone ':' is Colon, and ': :' is Colon, SpaceTrivia, Colon. A lone '?' is Qmark.
 //       "->" is Arrow. "=>" is FatArrow. A lone '-' (not followed by '>') is Minus, and a lone '>' is Gt, so "- >" is
 //       Minus, SpaceTrivia, Gt and "-->" is Minus then Arrow.
 //   * "..." is DotDotDot, ".." is DotDot and a lone "." is Dot. Matching is greedy and left to right, so
@@ -42,7 +45,7 @@
 //       number does not absorb them ("1..." is IntLiteral then DotDotDot, "1..2" is Int, DotDot, Int).
 //   * Single-byte tokens come from VELA_SINGLE_CHAR_TOKENS. This includes '$' (Dollar), which is never
 //       part of an operator pair or a word, so it always ends an identifier or number and stands alone.
-//   * Any other byte (':', '?', '\\' outside a string, NUL, bytes >= 0x80, ...)
+//   * Any other byte ('@', '#', '`', '\'', '\\' outside a string, NUL, bytes >= 0x80, ...)
 //       is a one-byte Error token.
 //   * The stream always ends with a zero-width Eof.
 
@@ -115,7 +118,8 @@ namespace vela::unittests::lex {
                || (a == '|' && b == '|')
                || (a == '<' && b == '<')
                || (a == '-' && b == '>')
-               || (a == '=' && b == '>');
+               || (a == '=' && b == '>')
+               || (a == ':' && b == ':');
     }
 
     inline TokenKind operator_kind(const char a, const char b) {
@@ -125,6 +129,7 @@ namespace vela::unittests::lex {
         if (a == '!') return TokenKind::ExclEq;
         if (a == '-') return TokenKind::Arrow; // is_operator_pair_at guarantees b == '>'
         if (a == '<') return b == '<' ? TokenKind::LtLt : TokenKind::LtEq;
+        if (a == ':') return TokenKind::ColonColon; // is_operator_pair_at guarantees b == ':'
         return TokenKind::GtEq; // a == '>'
     }
 

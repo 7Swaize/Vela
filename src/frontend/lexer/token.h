@@ -71,7 +71,7 @@ namespace vela::lex {
     X(Lt, "<")                    \
     X(Gt, ">")                    \
     X(Assign, "=")                \
-    X(ColonColon, ":")            \
+    X(ColonColon, "::")           \
     X(AmpAmp, "&&")               \
     X(PipePipe, "||")             \
     X(EqEq, "==")                 \

@@ -62,6 +62,17 @@ namespace {
         "> >",
         "a >> b; x >>= 1; y>>>z",
         "Vec<Vec<$T>>; Map<K, Vec<Vec<V>>>",
+        // Colon, '::' and '?'
+        ":",
+        "?",
+        "::",
+        ":::",
+        "::::",
+        "a:b; a::b; a:::b; a::::b",
+        "x ? y : z; a?b:c; a ?: b; a?::b",
+        "using ns::Foo; namespace a::b { }; A<B::C>; ::x",
+        "::=; =::; :=; ?=; ::->; ->::; =>::; ::=>; ::==; :::=; <::; ::<=",
+        "\"::\" // ::\n/* :: */ ::",
         // FatArrow
         "=>",
         "x => x + 1; fn f(int a) => a;",
@@ -302,7 +313,7 @@ TEST(ReferenceLexer, UnterminatedStrings){
 
 TEST(ReferenceLexer, Operators) {
     // ">>" is deliberately absent: it is not an operator at the lexer level (see GreaterThanIsNeverFused).
-    EXPECT_EQ(filter_non_trivia("== != <= >= << && || -> =>"), (KindsVec{K::EqEq, K::ExclEq, K::LtEq, K::GtEq, K::LtLt, K::AmpAmp, K::PipePipe, K::Arrow, K::FatArrow, K::Eof}));
+    EXPECT_EQ(filter_non_trivia("== != <= >= << && || -> => ::"), (KindsVec{K::EqEq, K::ExclEq, K::LtEq, K::GtEq, K::LtLt, K::AmpAmp, K::PipePipe, K::Arrow, K::FatArrow, K::ColonColon, K::Eof}));
     EXPECT_EQ(kinds("a<b"), (KindsVec{K::Identifier, K::Lt, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("x=y"), (KindsVec{K::Identifier, K::Assign, K::Identifier, K::Eof}));
     EXPECT_EQ(kinds("= ="), (KindsVec{K::Assign, K::SpaceTrivia, K::Assign, K::Eof}));
@@ -334,6 +345,68 @@ TEST(ReferenceLexer, GreaterThanIsNeverFused) {
     EXPECT_EQ(kinds(R"(">>")"), (KindsVec{K::StringLiteral, K::Eof}));
     EXPECT_EQ(kinds("// >>"), (KindsVec{K::CommentTrivia, K::Eof}));
     EXPECT_EQ(kinds("/* >> */"), (KindsVec{K::MultilineCommentTrivia, K::Eof}));
+}
+
+TEST(ReferenceLexer, ColonAndQmark) {
+    EXPECT_EQ(inv_ref(":"), (TokenVec{{1, K::Colon}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("?"), (TokenVec{{1, K::Qmark}, {0, K::Eof}}));
+    EXPECT_EQ(kinds("a:b"), (KindsVec{K::Identifier, K::Colon, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("a?b:c"), (KindsVec{K::Identifier, K::Qmark, K::Identifier, K::Colon, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("x ? y : z"), (KindsVec{K::Identifier, K::SpaceTrivia, K::Qmark, K::SpaceTrivia, K::Identifier, K::SpaceTrivia, K::Colon, K::SpaceTrivia, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("1:2"), (KindsVec{K::IntLiteral, K::Colon, K::IntLiteral, K::Eof}));
+    EXPECT_EQ(kinds("1.5?x"), (KindsVec{K::FloatLiteral, K::Qmark, K::Identifier, K::Eof}));
+
+    // Neither byte forms a pair with anything except ':' with ':', so they never fuse with a neighbouring '='.
+    EXPECT_EQ(kinds("??"), (KindsVec{K::Qmark, K::Qmark, K::Eof}));
+    EXPECT_EQ(kinds(":?"), (KindsVec{K::Colon, K::Qmark, K::Eof}));
+    EXPECT_EQ(kinds("?:"), (KindsVec{K::Qmark, K::Colon, K::Eof}));
+    EXPECT_EQ(kinds(":="), (KindsVec{K::Colon, K::Assign, K::Eof}));
+    EXPECT_EQ(kinds("=:"), (KindsVec{K::Assign, K::Colon, K::Eof}));
+    EXPECT_EQ(kinds("?="), (KindsVec{K::Qmark, K::Assign, K::Eof}));
+    EXPECT_EQ(kinds("?=="), (KindsVec{K::Qmark, K::EqEq, K::Eof}));
+    EXPECT_EQ(kinds(":->"), (KindsVec{K::Colon, K::Arrow, K::Eof}));
+    EXPECT_EQ(kinds("?=>"), (KindsVec{K::Qmark, K::FatArrow, K::Eof}));
+
+    EXPECT_EQ(kinds(R"(":?")"), (KindsVec{K::StringLiteral, K::Eof}));
+    EXPECT_EQ(kinds("// :?"), (KindsVec{K::CommentTrivia, K::Eof}));
+    EXPECT_EQ(kinds("/* :? */"), (KindsVec{K::MultilineCommentTrivia, K::Eof}));
+}
+
+TEST(ReferenceLexer, ColonColon) {
+    EXPECT_EQ(inv_ref("::"), (TokenVec{{2, K::ColonColon}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("a::b"), (TokenVec{{1, K::Identifier}, {2, K::ColonColon}, {1, K::Identifier}, {0, K::Eof}}));
+    EXPECT_EQ(kinds("a::b::c"), (KindsVec{K::Identifier, K::ColonColon, K::Identifier, K::ColonColon, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("::x"), (KindsVec{K::ColonColon, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("1::2"), (KindsVec{K::IntLiteral, K::ColonColon, K::IntLiteral, K::Eof}));
+    EXPECT_EQ(filter_non_trivia("using ns::Foo;"), (KindsVec{K::KwUsing, K::Identifier, K::ColonColon, K::Identifier, K::Semicolon, K::Eof}));
+    EXPECT_EQ(filter_non_trivia("namespace a::b { }"), (KindsVec{K::KwNamespace, K::Identifier, K::ColonColon, K::Identifier, K::LBrace, K::RBrace, K::Eof}));
+    EXPECT_EQ(kinds("A<B::C>"), (KindsVec{K::Identifier, K::Lt, K::Identifier, K::ColonColon, K::Identifier, K::Gt, K::Eof}));
+
+    EXPECT_EQ(kinds(": :"), (KindsVec{K::Colon, K::SpaceTrivia, K::Colon, K::Eof}));
+    EXPECT_EQ(kinds(":\n:"), (KindsVec{K::Colon, K::NewlineTrivia, K::Colon, K::Eof}));
+    EXPECT_EQ(kinds(":/**/:"), (KindsVec{K::Colon, K::MultilineCommentTrivia, K::Colon, K::Eof}));
+    EXPECT_EQ(kinds(":// c\n:"), (KindsVec{K::Colon, K::CommentTrivia, K::NewlineTrivia, K::Colon, K::Eof}));
+
+    // Neighbouring operators that do not form a pair with "::".
+    EXPECT_EQ(kinds("::="), (KindsVec{K::ColonColon, K::Assign, K::Eof}));
+    EXPECT_EQ(kinds("=::"), (KindsVec{K::Assign, K::ColonColon, K::Eof}));
+    EXPECT_EQ(kinds("::=="), (KindsVec{K::ColonColon, K::EqEq, K::Eof}));
+    EXPECT_EQ(kinds("::->"), (KindsVec{K::ColonColon, K::Arrow, K::Eof}));
+    EXPECT_EQ(kinds("->::"), (KindsVec{K::Arrow, K::ColonColon, K::Eof}));
+    EXPECT_EQ(kinds("::=>"), (KindsVec{K::ColonColon, K::FatArrow, K::Eof}));
+    EXPECT_EQ(kinds("=>::"), (KindsVec{K::FatArrow, K::ColonColon, K::Eof}));
+    EXPECT_EQ(kinds("::<="), (KindsVec{K::ColonColon, K::LtEq, K::Eof}));
+    EXPECT_EQ(kinds("<=::"), (KindsVec{K::LtEq, K::ColonColon, K::Eof}));
+    EXPECT_EQ(kinds("<::"), (KindsVec{K::Lt, K::ColonColon, K::Eof}));
+    EXPECT_EQ(kinds("::&&"), (KindsVec{K::ColonColon, K::AmpAmp, K::Eof}));
+    EXPECT_EQ(kinds("::..."), (KindsVec{K::ColonColon, K::DotDotDot, K::Eof}));
+    EXPECT_EQ(kinds("$::$"), (KindsVec{K::Dollar, K::ColonColon, K::Dollar, K::Eof}));
+
+    EXPECT_EQ(kinds(R"("::")"), (KindsVec{K::StringLiteral, K::Eof}));
+    EXPECT_EQ(kinds("// ::"), (KindsVec{K::CommentTrivia, K::Eof}));
+    EXPECT_EQ(kinds("/* :: */"), (KindsVec{K::MultilineCommentTrivia, K::Eof}));
+    EXPECT_EQ(kinds("// ::\n::"), (KindsVec{K::CommentTrivia, K::NewlineTrivia, K::ColonColon, K::Eof}));
+    EXPECT_EQ(kinds("/* :: */::"), (KindsVec{K::MultilineCommentTrivia, K::ColonColon, K::Eof}));
 }
 
 TEST(ReferenceLexer, MalformedOperatorChains) {
@@ -368,6 +441,15 @@ TEST(ReferenceLexer, MalformedOperatorChains) {
 
     // Lexing resumes after the malformed block.
     EXPECT_EQ(kinds("->= ->"), (KindsVec{K::Error, K::SpaceTrivia, K::Arrow, K::Eof}));
+
+    EXPECT_EQ(inv_ref(":::"), (TokenVec{{3, K::Error}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref("::::"), (TokenVec{{4, K::Error}, {0, K::Eof}}));
+    EXPECT_EQ(inv_ref(":::::"), (TokenVec{{5, K::Error}, {0, K::Eof}}));
+    EXPECT_EQ(kinds("a:::b"), (KindsVec{K::Identifier, K::Error, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds(":::a"), (KindsVec{K::Error, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("::: ::"), (KindsVec{K::Error, K::SpaceTrivia, K::ColonColon, K::Eof}));
+
+    EXPECT_EQ(inv_ref(":::="), (TokenVec{{3, K::Error}, {1, K::Assign}, {0, K::Eof}}));
 }
 
 TEST(ReferenceLexer, Arrow) {
@@ -577,14 +659,14 @@ TEST(ReferenceLexer, SingleCharTokens) {
 }
 
 TEST(ReferenceLexer, InvalidBytes) {
-    for (const char c : {':', '?', '@', '#', '`', '\'', '\\'}) {
+    for (const char c : {'@', '#', '`', '\'', '\\'}) {
         EXPECT_EQ(inv_ref(std::string(1, c)), (TokenVec{{1, K::Error}, {0, K::Eof}})) << c;
     }
     EXPECT_EQ(inv_ref(std::string_view("\0", 1)), (TokenVec{{1, K::Error}, {0, K::Eof}}));
     EXPECT_EQ(inv_ref("\xff"), (TokenVec{{1, K::Error}, {0, K::Eof}}));
     // Each invalid byte is its own token (a UTF-8 sequence is several Errors).
     EXPECT_EQ(kinds("\xc3\xa9"), (KindsVec{K::Error, K::Error, K::Eof}));
-    EXPECT_EQ(kinds("a:b"), (KindsVec{K::Identifier, K::Error, K::Identifier, K::Eof}));
+    EXPECT_EQ(kinds("a@b"), (KindsVec{K::Identifier, K::Error, K::Identifier, K::Eof}));
 }
 
 TEST(ReferenceLexer, WhitespaceTrivia) {
@@ -786,6 +868,16 @@ TEST(Differential, GreaterThanRunsAtEveryAlignment) {
     for (std::size_t shift = 0; shift <= 2 * sizeof(backend::SimdWord) + 1; ++shift) {
         const std::string pad(shift, ' ');
         for (const std::string_view tail : {">>", ">>>", ">>=", ">>>=", "->>", "=>>", "Vec<Vec<$T>>"}) {
+            ASSERT_TRUE(same_as_reference(pad + std::string(tail))) << "shift=" << shift << " tail=" << tail;
+        }
+    }
+}
+
+// Both bytes of "::" can land on either side of a SIMD block boundary, so slide it across several blocks.
+TEST(Differential, ColonColonAtEveryAlignment) {
+    for (std::size_t shift = 0; shift <= 2 * sizeof(backend::SimdWord) + 1; ++shift) {
+        const std::string pad(shift, ' ');
+        for (const std::string_view tail : {"::", ":::", "::::", ":::=", "a::b", "a:b?c", "::=", "->::", "::->"}) {
             ASSERT_TRUE(same_as_reference(pad + std::string(tail))) << "shift=" << shift << " tail=" << tail;
         }
     }
