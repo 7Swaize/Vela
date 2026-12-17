@@ -29,7 +29,7 @@ namespace vela::parse {
         template <typename T, typename... Children>
             requires (std::convertible_to<Children, GreenRef<const GreenNode>> && ...) &&
                 std::is_base_of_v<GreenNodeN<sizeof...(Children)>, T>
-        GreenRef<const T> create(Children&&... children) const {
+        GreenRef<const T> create(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
 
             if constexpr (sizeof...(Children) > kMaxChildrenForCacheEligibility) {

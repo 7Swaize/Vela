@@ -391,7 +391,7 @@ namespace vela::parse {
             }
 
             const GreenNode *target = m_slots[static_cast<std::size_t>(index)].get();
-            assert(target->m_refCount > 0);
+            assert(target == nullptr || target->m_refCount > 0);
 
             return target;
         }

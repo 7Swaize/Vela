@@ -119,8 +119,8 @@ add_library(vela_parser STATIC
 
     src/frontend/parser/blender.cc
     src/frontend/parser/blender.h
-    src/frontend/parser/parse.cc
-    src/frontend/parser/parse.h
+    src/frontend/parser/parser.cc
+    src/frontend/parser/parser.h
 
     src/frontend/syntax/syntax_node.cc
     src/frontend/syntax/syntax_node.h
