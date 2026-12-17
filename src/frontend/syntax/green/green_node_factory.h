@@ -28,17 +28,17 @@ namespace vela::parse {
 
         template <typename T, typename... Children>
             requires (std::convertible_to<Children, GreenRef<const GreenNode>> && ...) &&
-                std::is_base_of_v<GreenNodeN<sizeof...(Children)>, T>
+                std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T>
         GreenRef<const T> create(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
 
             if constexpr (sizeof...(Children) > kMaxChildrenForCacheEligibility) {
-                return shared::make_intrusive<T>(kind, std::forward<Children>(children)...);
+                return shared::make_intrusive<T>(std::forward<Children>(children)...);
             } else {
                 std::array<const GreenNode *, sizeof...(Children)> kids = { children.get()... };
 
                 if (!allCacheable(kids)) {
-                    return shared::make_intrusive<T>(kind, std::forward<Children>(children)...);
+                    return shared::make_intrusive<T>(std::forward<Children>(children)...);
                 }
 
                 GreenRef<const GreenNode> &slot = m_slots.get()->operator[](hashOf(kind, kids) % kMaxCacheSize);
@@ -47,7 +47,7 @@ namespace vela::parse {
                     return GreenRef<const T>(static_cast<const T *>(slot.get()));
                 }
 
-                GreenRef<const T> ref = shared::make_intrusive<T>(kind, std::forward<Children>(children)...);
+                GreenRef<const T> ref = shared::make_intrusive<T>(std::forward<Children>(children)...);
                 if (isCacheable(ref.get())) {
                     slot = ref;
                 }

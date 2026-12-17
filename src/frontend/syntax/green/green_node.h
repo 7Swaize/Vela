@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <concepts>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -255,7 +256,7 @@ namespace vela::parse {
 
     private:
         // These exist for asserts related to ref counts in slots
-        VELA_DEBUG_FRIEND(template <int N> friend class GreenNodeN)
+        VELA_DEBUG_FRIEND(template <typename Derived, int N> friend class GreenNodeN)
         VELA_DEBUG_FRIEND(friend class GreenNodeList)
     };
 
@@ -335,7 +336,7 @@ namespace vela::parse {
         GreenRef<const GreenNode> m_trailing;
     };
 
-    template <int N>
+    template <typename Derived, int N>
     class GreenNodeN : public GreenNode {
     public:
         const GreenNode *slot(int index) const override {
@@ -356,9 +357,11 @@ namespace vela::parse {
         }
 
     protected:
-        GreenNodeN(NodeKind kind, std::array<GreenRef<const GreenNode>, N> &&slots, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNode(kind, std::move(diagnostics)), m_slots(std::move(slots))
+        explicit GreenNodeN(std::array<GreenRef<const GreenNode>, N> &&slots, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+            : GreenNode(GreenKindOf<Derived>::value, std::move(diagnostics)), m_slots(std::move(slots))
         {
+            static_assert(std::derived_from<Derived, GreenNodeN>, "CRTP-derived-type must be valid");
+
             setSlotCount(N);
             for (const GreenRef<const GreenNode>& ref : m_slots) {
                 if (ref != nullptr) {

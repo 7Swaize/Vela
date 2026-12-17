@@ -166,7 +166,7 @@ namespace vela::parse {
     class GreenToken;
     class GreenNodeList;
 
-    template <int N>
+    template <typename Derived, int N>
     class GreenNodeN;
 
 #define X(Kind) class Green##Kind;
