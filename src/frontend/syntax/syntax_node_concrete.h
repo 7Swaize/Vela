@@ -724,10 +724,13 @@ namespace vela::parse {
     public:
         VELA_SYNTAX_NODE_CTOR(CompilationUnitSyntax, SyntaxNode);
 
-        SyntaxList<MemberDeclarationSyntax> declarations() const {
-            return SyntaxList<MemberDeclarationSyntax>(getOptionalNode<ListSyntax>(0));
+        SyntaxList<UsingDirectiveSyntax> usingDirectives() const {
+            return SyntaxList<UsingDirectiveSyntax>(getOptionalNode<ListSyntax>(0));
         }
-        const SyntaxToken *eof() const { return getRequiredNode<SyntaxToken>(1); }
+        SyntaxList<MemberDeclarationSyntax> memberDeclarations() const {
+            return SyntaxList<MemberDeclarationSyntax>(getOptionalNode<ListSyntax>(1));
+        }
+        const SyntaxToken *eof() const { return getRequiredNode<SyntaxToken>(2); }
     };
 
     class UndefinedSyntax final : public SyntaxNode {

@@ -7,13 +7,20 @@
 #include "frontend/diagnostic.h"
 
 namespace vela::parse {
-    class GreenCompilationUnitSyntax final : public GreenNodeN<2> {
+    class GreenCompilationUnitSyntax final : public GreenNodeN<3> {
     public:
-        GreenCompilationUnitSyntax(GreenRef<const GreenNode> declarations, GreenRef<const GreenToken> eof, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNodeN(NodeKind::CompilationUnitSyntax, { std::move(declarations), std::move(eof) }, std::move(diagnostics)) { }
+        GreenCompilationUnitSyntax(
+            GreenRef<const GreenNode> usingDirectives,
+            GreenRef<const GreenNode> memberDeclarations,
+            GreenRef<const GreenToken> eof,
+            std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+                : GreenNodeN(NodeKind::CompilationUnitSyntax,
+            { std::move(usingDirectives), std::move(memberDeclarations), std::move(eof) },
+                    std::move(diagnostics) ) { }
 
-        const GreenNode *declarations() const { return slot(0); }
-        const GreenToken *eof() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenNode *usingDirectives() const { return slot(0); }
+        const GreenNode *memberDeclarations() const { return slot(1); }
+        const GreenToken *eof() const { return static_cast<const GreenToken *>(slot(2)); }
     };
 
     class GreenUsingDirectiveSyntax final : public GreenNodeN<3> {
