@@ -106,7 +106,8 @@ namespace vela::parse {
         static bool matches(const GreenNode *node, NodeKind kind, std::span<const GreenNode *> kids);
 
         // 65,536 slots at 8 bytes each. No need to store it inline on stack; we move it to the heap.
-        std::unique_ptr<std::array<GreenRef<const GreenNode>, kMaxCacheSize>> m_slots{};
+        std::unique_ptr<std::array<GreenRef<const GreenNode>, kMaxCacheSize>> m_slots =
+            std::make_unique<std::array<GreenRef<const GreenNode>, kMaxCacheSize>>();
     };
 } // namespace vela::parse
 
