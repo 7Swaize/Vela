@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "frontend/syntax/green/green_node_fwds.h"
-#include "lexer/green/green_lex.h"
+#include "frontend/syntax/green/green_lex.h"
 #include "shared/allocators.h"
 #include "shared/helpers.h"
 #include "syntax/syntax_node.h"
@@ -85,7 +85,7 @@ namespace vela::parse {
         // token by token as we would in a sequential, scalar lexer. Therefore, we just lex the whole
         // changed span AOT. Since, our lexer is so fast, it doesn't matter if some of these tokens could
         // have been reused.
-        NormalizedChangeCollection lexAot(const lex::GreenLexer &lexer) const;
+        NormalizedChangeCollection lexAot(const GreenLexer &lexer) const;
 
         std::size_t size() const noexcept { return m_changes.size(); }
         bool empty() const noexcept { return m_changes.empty(); }
@@ -178,7 +178,7 @@ namespace vela::parse {
         };
 
     public:
-        Blender(const lex::GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes);
+        Blender(const GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes);
 
     private:
         Blender(shared::ArenaAllocator &arena,

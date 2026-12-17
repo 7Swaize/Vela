@@ -28,7 +28,7 @@ namespace vela::parse {
         m_changes.erase(std::next(out), m_changes.end());
     }
 
-    NormalizedChangeCollection NormalizedChangeCollection::lexAot(const lex::GreenLexer &lexer) const {
+    NormalizedChangeCollection NormalizedChangeCollection::lexAot(const GreenLexer &lexer) const {
         std::int64_t srcSize = static_cast<std::int64_t>(lexer.underlyingLexer().src().rawSize());
         std::int64_t cumulativeShift = 0;
 
@@ -42,7 +42,7 @@ namespace vela::parse {
     }
 
     // Addresses normalization mentioned here in ctor: https://github.com/dotnet/roslyn/blob/main/src/Compilers/CSharp/Portable/Parser/Blender.cs
-    Blender::Blender(const lex::GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes)
+    Blender::Blender(const GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes)
         : m_arena(arena), m_changeDelta(0)
     {
         if (oldTree != nullptr && !changes.empty()) {
@@ -276,7 +276,7 @@ namespace vela::parse {
     BlendedNode Blender::Reader::createBlendedNode(const GreenNode *green) const {
         return BlendedNode{
             .green = green,
-            .blender = Blender(m_lexer, m_arena, m_oldTreeCursor, m_changes, m_currChange, m_changeDelta, m_newPosition)
+            .blender = Blender(m_arena, m_oldTreeCursor, m_changes, m_currChange, m_changeDelta, m_newPosition)
         };
     }
 } // namespace vela::parse
