@@ -140,7 +140,7 @@ namespace vela::shared {
         }
 
         constexpr bool intersects(const Range& other) const noexcept {
-            return start < other.end && other.start < end;
+            return start <= other.end && other.start <= end;
         }
 
         constexpr bool empty() const noexcept {

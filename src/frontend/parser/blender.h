@@ -1,110 +1,34 @@
 #ifndef VELA_BLENDER_H
 #define VELA_BLENDER_H
 
-#include <algorithm>
 #include <cstddef>
-#include <memory>
 #include <optional>
-#include <vector>
 
+#include "text_change.h"
 #include "frontend/syntax/green/green_node_fwds.h"
 #include "frontend/syntax/green/green_lex.h"
-#include "shared/allocators.h"
 #include "shared/helpers.h"
 #include "syntax/syntax_node.h"
 
 namespace vela::parse {
     struct BlendedNode;
 
-    class TextChangeRange {
-    public:
-        using Range = shared::Range<NodePos>;
-
-        constexpr TextChangeRange() noexcept = default;
-        constexpr TextChangeRange(Range range, NodePos newLength) noexcept
-            : m_range(range), m_newLength(newLength) { }
-
-        constexpr const Range& range() const noexcept { return m_range; }
-        constexpr NodePos newLength() const noexcept { return m_newLength; }
-
-        constexpr std::ptrdiff_t delta() const noexcept {
-            return static_cast<std::ptrdiff_t>(m_newLength) - static_cast<std::ptrdiff_t>(m_range.length());
-        }
-
-        constexpr bool touches(const TextChangeRange& other) const noexcept {
-            return m_range.start <= other.m_range.end && other.m_range.start <= m_range.end;
-        }
-
-        static constexpr TextChangeRange merge(const TextChangeRange& a, const TextChangeRange& b) {
-            const Range merged {
-                .start = std::min(a.m_range.start, b.m_range.start),
-                .end = std::max(a.m_range.end, b.m_range.end)
-            };
-
-            // Merge changed length cross changes.
-            // For example, [10, 12)->3 and [12, 15)->0 touch, so so they merge to [10->15)->3.
-            // The deltars are 1 and -3 respectively, and 5 + (1 - 3) = 3.
-            const auto len = static_cast<std::ptrdiff_t>(merged.length()) + a.delta() + b.delta();
-            return TextChangeRange(merged, static_cast<NodePos>(len));
-        }
-
-    private:
-        shared::Range<NodePos> m_range;
-        NodePos m_newLength;
-    };
-
-    class NormalizedChangeCollection {
-    public:
-        NormalizedChangeCollection() = default;
-
-        explicit NormalizedChangeCollection(std::span<const TextChangeRange> changes)
-            : m_changes(changes.begin(), changes.end())
-        {
-            normalize();
-        }
-
-        explicit NormalizedChangeCollection(std::vector<TextChangeRange> changes)
-            : m_changes(std::move(changes))
-        {
-            normalize();
-        }
-
-        template <std::invocable<const TextChangeRange&> F>
-        NormalizedChangeCollection transform(F &&func) const {
-            std::vector<TextChangeRange> out;
-            out.reserve(m_changes.size());
-
-            for (const auto& change : m_changes) {
-                out.push_back(std::forward<F>(func)(change));
-            }
-
-            return NormalizedChangeCollection(std::move(out));
-        }
-
-        // Since our lexer operates in 16 (NEON) or 32 (AVX2) byte chunks, its not practical to lex
-        // token by token as we would in a sequential, scalar lexer. Therefore, we just lex the whole
-        // changed span AOT. Since, our lexer is so fast, it doesn't matter if some of these tokens could
-        // have been reused.
-        NormalizedChangeCollection lexAot(const GreenLexer &lexer) const;
-
-        std::size_t size() const noexcept { return m_changes.size(); }
-        bool empty() const noexcept { return m_changes.empty(); }
-
-        const TextChangeRange &operator[](std::size_t i) const noexcept { return m_changes[i]; }
-        auto begin() const noexcept { return m_changes.begin(); }
-        auto end() const noexcept { return m_changes.end(); }
-
-    private:
-        NormalizedChangeCollection(std::vector<TextChangeRange> changes, std::vector<std::vector<GreenToken>> aotLex)
-            : m_changes(std::move(changes)), m_aotLex(std::move(aotLex)) { }
-
-        void normalize();
-
-        std::vector<TextChangeRange> m_changes;
-        std::vector<std::vector<GreenToken>> m_aotLex;
-    };
-
     class Blender {
+    public:
+        explicit Blender(GreenLexer &lexer);
+
+        Blender(GreenLexer &lexer, const SyntaxNode *oldTree, const NormalizedChangeCollection &affectedChanges);
+
+        static NormalizedChangeCollection affectedRanges(const SyntaxNode &oldTree, const NormalizedChangeCollection &changes);
+
+        // Largest reusable node at current position, or a new token.
+        BlendedNode readNode() const;
+
+        // An old token if reusable, otherwise a new one.
+        BlendedNode readToken() const;
+
+        NodePos newPosition() const noexcept { return m_newPosition; }
+
     private:
         class Cursor {
         public:
@@ -113,97 +37,100 @@ namespace vela::parse {
             explicit Cursor(const SyntaxElement *nodeOrToken) noexcept
                 : m_nodeOrToken(nodeOrToken) { }
 
-            static Cursor from_root(const SyntaxNode *node) {
+            static Cursor from_root(const SyntaxNode *node) noexcept {
                 return Cursor(node);
             }
 
-            const SyntaxElement *nodeOrToken() const noexcept { return m_nodeOrToken; }
+            const SyntaxElement *nodeOrToken() const noexcept {
+                return m_nodeOrToken;
+            }
 
             bool isFinished() const noexcept {
-                return m_nodeOrToken->kind() == NodeKind::EofToken || m_nodeOrToken->kind() == NodeKind::UndefinedSyntax;
+                return m_nodeOrToken == nullptr ||
+                    m_nodeOrToken->kind() == NodeKind::EofToken ||
+                    m_nodeOrToken->kind() == NodeKind::UndefinedSyntax;
             }
 
-            Cursor moveToNextSibling(Cursor cursor) const;
-            Cursor moveToFirstChild() const;
-            Cursor moveToFirstToken() const;
+            Cursor moveToNextSibling(Cursor cursor) const noexcept;
+            Cursor moveToFirstChild() const noexcept;
+            Cursor moveToFirstToken() const noexcept;
 
         private:
-            Cursor moveToParent() const {
-                return Cursor(m_nodeOrToken->parent());
-            }
-
             static bool isNonZeroWidthOrIsEndOfFile(const SyntaxElement *element) {
                 return element->kind() == NodeKind::EofToken || element->fullWidth() != 0;
             }
 
-            Cursor tryFindNextNonZeroWidthOrIsEndOfFileSibling() const;
+            Cursor moveToParent() const noexcept;
+            Cursor tryFindNextNonZeroWidthOrIsEndOfFileSibling() const noexcept;
 
-            const SyntaxElement *m_nodeOrToken;
+            const SyntaxElement *m_nodeOrToken = nullptr;
         };
 
         class Reader {
         public:
-            Reader(shared::ArenaAllocator &arena,
-                   Cursor cursor,
-                   std::shared_ptr<const NormalizedChangeCollection> changes,
-                   std::size_t currChange,
-                   std::int64_t changeDelta,
-                   NodePos newPosition)
-                : m_arena(arena), m_oldTreeCursor(cursor), m_changes(std::move(changes)),
-                  m_currChange(currChange), m_changeDelta(changeDelta), m_newPosition(newPosition) { }
+            explicit Reader(const Blender &blender)
+                : m_lexer(blender.m_lexer), m_oldTreeCursor(blender.m_oldTreeCursor), m_changes(blender.m_changes),
+                  m_currChange(blender.m_currChange), m_changeDelta(blender.m_changeDelta), m_newPosition(blender.m_newPosition) { }
 
-            BlendedNode readNodeOrToken();
+            BlendedNode readNodeOrToken(bool asToken);
 
         private:
             void skipOldElement();
-            void skipOldToken();
             void skipCurrent(const SyntaxElement *nodeOrToken);
             void skipPastChanges();
 
             BlendedNode readNewToken();
-            std::optional<BlendedNode> tryReuse();
+            std::optional<BlendedNode> tryReuse(bool asToken);
 
-            bool intersectsCurrentChange(const SyntaxElement *element) const;
-            bool canReuse(const SyntaxElement *element) const;
+            bool intersectsCurrentChange(const SyntaxElement *nodeOrToken) const;
+            bool canReuse(const SyntaxElement *nodeOrToken) const;
 
-            BlendedNode createBlendedNode(const GreenNode *green) const;
+            BlendedNode createBlendedNode(const SyntaxNode *node, GreenRef<const GreenToken> token) const;
 
-            shared::ArenaAllocator &m_arena;
+            GreenLexer *m_lexer;
             Cursor m_oldTreeCursor;
-            std::shared_ptr<const NormalizedChangeCollection> m_changes;
+            const NormalizedChangeCollection *m_changes;
             std::size_t m_currChange = 0;
 
             std::int64_t m_changeDelta;
             NodePos m_newPosition;
         };
 
-    public:
-        Blender(const GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes);
-
     private:
-        Blender(shared::ArenaAllocator &arena,
+        Blender(GreenLexer *lexer,
                 Cursor oldTreeCursor,
-                std::shared_ptr<const NormalizedChangeCollection> changes,
+                const NormalizedChangeCollection *changes,
                 std::size_t currChange,
                 std::int64_t changeDelta,
                 NodePos newPosition)
-            : m_arena(arena), m_oldTreeCursor(oldTreeCursor), m_changes(std::move(changes)),
+            : m_lexer(lexer), m_oldTreeCursor(oldTreeCursor), m_changes(changes),
               m_currChange(currChange), m_changeDelta(changeDelta), m_newPosition(newPosition) { }
 
         static TextChangeRange extendToAffectedRange(const SyntaxNode& oldTree, const TextChangeRange &change);
 
-        shared::ArenaAllocator &m_arena;
+        static const NormalizedChangeCollection kNoChanges;
+
+        GreenLexer *m_lexer;
         Cursor m_oldTreeCursor;
 
-        std::shared_ptr<const NormalizedChangeCollection> m_changes = std::make_shared<const NormalizedChangeCollection>();
+        const NormalizedChangeCollection *m_changes = &kNoChanges;
         std::size_t m_currChange = 0;
 
         // Given 'NodePos' is a uint32_t, this is a 'std::int64_t' to accommodate for such a change difference.
         // However, it is impractical in most cases. The only one of which really exists when we
         // are lexing a completely new file, where we continuously increment the delta.
-        std::int64_t m_changeDelta; // old position - new position
-        NodePos m_newPosition;
+        std::int64_t m_changeDelta = 0; // old position - new position
+        NodePos m_newPosition = 0;
+    };
 
+    struct BlendedNode {
+        const SyntaxNode *node = nullptr;
+        GreenRef<const GreenToken> token = nullptr;
+        Blender blender;
+
+        const GreenNode *green() const noexcept {
+            return node != nullptr ? node->green() : static_cast<const GreenNode *>(token.get());
+        }
     };
 } // namespace vela::parse
 

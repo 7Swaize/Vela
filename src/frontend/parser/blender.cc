@@ -1,132 +1,110 @@
+#include <algorithm>
 #include <cassert>
 
 #include "blender.h"
 
 namespace vela::parse {
-    struct BlendedNode {
-        const GreenNode *green;
-        Blender blender;
-    };
-
-    void NormalizedChangeCollection::normalize() {
-        if (m_changes.size() < 2) {
-            return;
+    namespace {
+        constexpr bool isParserFabricatedToken(const NodeKind kind) {
+            return kind == NodeKind::GtGtToken;
         }
+    } // namespace
 
-        std::ranges::sort(m_changes, [](const TextChangeRange& a, const TextChangeRange& b) {
-            return a.range().start < b.range().start;
-        });
+    Blender::Blender(GreenLexer &lexer) : m_lexer(&lexer) { }
 
-        auto out = m_changes.begin();
-        for (auto it = std::next(m_changes.begin()); it != m_changes.end(); ++it) {
-            if (out->touches(*it)) {
-                *out = TextChangeRange::merge(*it, *out);
-            } else {
-                *++out = *it;
-            }
-        }
-        m_changes.erase(std::next(out), m_changes.end());
-    }
-
-    NormalizedChangeCollection NormalizedChangeCollection::lexAot(const GreenLexer &lexer) const {
-        std::int64_t srcSize = static_cast<std::int64_t>(lexer.underlyingLexer().src().rawSize());
-        std::int64_t cumulativeShift = 0;
-
-        for (const TextChangeRange &change : m_changes) {
-            std::int64_t newStart = static_cast<std::int64_t>(change.range().start) + cumulativeShift;
-            std::int64_t newEnd = newStart + static_cast<std::int64_t>(change.newLength());
-            cumulativeShift += change.delta();
-
-            assert(newStart > 0 && newEnd <= srcSize);
-        }
-    }
-
-    // Addresses normalization mentioned here in ctor: https://github.com/dotnet/roslyn/blob/main/src/Compilers/CSharp/Portable/Parser/Blender.cs
-    Blender::Blender(const GreenLexer &lexer, shared::ArenaAllocator &arena, const SyntaxNode* oldTree, std::span<const TextChangeRange> changes)
-        : m_arena(arena), m_changeDelta(0)
+    Blender::Blender(GreenLexer &lexer, const SyntaxNode *oldTree, const NormalizedChangeCollection &affectedChanges)
+        : m_lexer(&lexer)
     {
-        if (oldTree != nullptr && !changes.empty()) {
-            m_changes = std::make_shared<const NormalizedChangeCollection>(
-                NormalizedChangeCollection(changes).transform([&](const TextChangeRange &range) {
-                    return extendToAffectedRange(*oldTree, range);
-                })
-                .lexAot(lexer)
-            );
-        }
-
         if (oldTree == nullptr) {
             m_oldTreeCursor = Cursor();
         } else {
             m_oldTreeCursor = Cursor::from_root(oldTree);
-            m_newPosition = 0;
+            m_changes = &affectedChanges;
         }
     }
 
+    BlendedNode Blender::readNode() const {
+        Reader reader(*this);
+        return reader.readNodeOrToken(false);
+    }
+
+    BlendedNode Blender::readToken() const {
+        Reader reader(*this);
+        return reader.readNodeOrToken(true);
+    }
+
+    NormalizedChangeCollection Blender::affectedRanges(const SyntaxNode &oldTree, const NormalizedChangeCollection &changes) {
+        return changes.transform([&](const TextChangeRange &range) -> TextChangeRange {
+            return extendToAffectedRange(oldTree, range);
+        });
+    }
+
     TextChangeRange Blender::extendToAffectedRange(const SyntaxNode& oldTree, const TextChangeRange &change) {
-        // It's very unfortunate that we have to lookahead by 2 tokens to accommodate for packs: '...'
-        constexpr int tokenLookahead = 2;
+        constexpr int kMaxLookahead = 1;
 
-        NodePos last = oldTree.fullWidth();
+        const NodePos fullWidth = oldTree.fullWidth();
+        if (fullWidth == 0) {
+            return change;
+        }
 
-        // If end of tree, clamp back
-        NodePos start = std::max(std::min(change.range().start, last), static_cast<NodePos>(0));
+        // If change it at end of tree, clamp it back.
+        NodePos start = std::min(change.range().start, fullWidth - 1);
 
-        for (NodePos i = 0; start > 0 && i <= tokenLookahead;) {
+        for (int i = 0; start > 0 && i <= kMaxLookahead;) {
             const SyntaxToken *token = oldTree.findToken(start);
             assert(token != nullptr && "this shouldn't happen");
 
-            start = static_cast<NodePos>(
-                std::max(static_cast<std::int64_t>(0), static_cast<std::int64_t>(token->position()) - 1)
-            );
+            // Step back into previous token if it exists.
+            start = token->position() > 0 ? token->position() - 1 : 0;
 
             if (token->fullWidth() > 0) {
                 ++i;
             }
         }
 
-        shared::Range updatedRange = shared::Range{ .start = start, .end = change.range().end };
-        NodePos updatedLength = change.newLength() + (change.range().start - start);
-        return TextChangeRange(updatedRange, updatedLength);
+        const TextChangeRange::Range range{ .start = start, .end = change.range().end };
+        const NodePos newLength = change.newLength() + (change.range().start - start);
+        return TextChangeRange{range, newLength};
     }
 
-    Blender::Cursor Blender::Cursor::tryFindNextNonZeroWidthOrIsEndOfFileSibling() const {
+    Blender::Cursor Blender::Cursor::moveToParent() const noexcept {
+        return Cursor(nodeOrToken()->parent());
+    }
+
+    Blender::Cursor Blender::Cursor::tryFindNextNonZeroWidthOrIsEndOfFileSibling() const noexcept {
         const SyntaxNode *parent = m_nodeOrToken->parent();
+        if (parent == nullptr) {
+            return Cursor();
+        }
 
-        if (parent != nullptr) {
-            for (int i = m_nodeOrToken->indexInParent() + 1; i < parent->slotCount(); ++i) {
-                const SyntaxElement *sibling = parent->child(i);
-
-                if (sibling != nullptr && isNonZeroWidthOrIsEndOfFile(sibling)) {
-                    return Cursor(sibling);
-                }
+        for (int i = m_nodeOrToken->indexInParent() + 1; i < parent->slotCount(); ++i) {
+            const SyntaxElement *sibling = parent->child(i);
+            if (sibling != nullptr && isNonZeroWidthOrIsEndOfFile(sibling)) {
+                return Cursor(sibling);
             }
         }
 
         return Cursor();
     }
 
-    Blender::Cursor Blender::Cursor::moveToNextSibling(Cursor cursor) const {
-        while (cursor.m_nodeOrToken->green() != nullptr) {
-            Cursor nextSibling = tryFindNextNonZeroWidthOrIsEndOfFileSibling();
-
-            // We found a valid parent, return it.
-            if (cursor.m_nodeOrToken->green() != nullptr) {
-                return nextSibling;
+    Blender::Cursor Blender::Cursor::moveToNextSibling(Cursor cursor) const noexcept {
+        while (cursor.m_nodeOrToken != nullptr) {
+            if (Cursor next = cursor.tryFindNextNonZeroWidthOrIsEndOfFileSibling(); next.m_nodeOrToken != nullptr) {
+                return next;
             }
 
-            // We reached the end of the sibling chain and need to walk the parents sibling chain.
             cursor = cursor.moveToParent();
         }
 
         return Cursor();
     }
 
-    Blender::Cursor Blender::Cursor::moveToFirstChild() const {
-        assert(!m_nodeOrToken->isToken() && "token cannot have children");
-        const SyntaxNode *asnode = static_cast<const SyntaxNode *>(m_nodeOrToken);
+    Blender::Cursor Blender::Cursor::moveToFirstChild() const noexcept {
+        assert(m_nodeOrToken != nullptr && m_nodeOrToken->isNode() && "only nodes have children");
+        const SyntaxNode *node = static_cast<const SyntaxNode *>(m_nodeOrToken);
 
-        for (int i = 0; i < asnode->slotCount(); ++i) {
-            const SyntaxElement *child = asnode->child(i);
+        for (int i = 0; i < node->slotCount(); ++i) {
+            const SyntaxElement *child = node->child(i);
             if (child != nullptr && isNonZeroWidthOrIsEndOfFile(child)) {
                 return Cursor(child);
             }
@@ -135,18 +113,19 @@ namespace vela::parse {
         return Cursor();
     }
 
-    Blender::Cursor Blender::Cursor::moveToFirstToken() const {
-        Cursor curr = *this;
-        if (!curr.isFinished()) {
-            for (const SyntaxElement *node = curr.m_nodeOrToken; node->kind() != NodeKind::UndefinedSyntax && !node->isToken(); node = curr.m_nodeOrToken) {
-                curr = curr.moveToFirstChild();
+    Blender::Cursor Blender::Cursor::moveToFirstToken() const noexcept {
+        Cursor cursor = *this;
+
+        if (!cursor.isFinished()) {
+            while (cursor.m_nodeOrToken != nullptr && !cursor.m_nodeOrToken->isToken()) {
+                cursor = cursor.moveToFirstChild();
             }
         }
 
-        return curr;
+        return cursor;
     }
 
-    BlendedNode Blender::Reader::readNodeOrToken() {
+    BlendedNode Blender::Reader::readNodeOrToken(const bool asToken) {
         while (true) {
             if (m_oldTreeCursor.isFinished()) {
                 return readNewToken();
@@ -157,21 +136,22 @@ namespace vela::parse {
             // shorter than 'm_changeDelta'. This is an optimization mentioned here: https://github.com/dotnet/roslyn/blob/main/src/Compilers/CSharp/Portable/Parser/Blender.Reader.cs
             //
             // If we are further ahead in the old text (change delta is positive), we read tokens
-            // to sync up with the old text. This can happen when skipping over poritions of the old tree
+            // to sync up with the old text. This can happen when skipping over portions of the old tree
             // that overlapped with changes.
             if (m_changeDelta < 0) {
                 skipOldElement();
             } else if (m_changeDelta > 0) {
                 return readNewToken();
             } else {
-                if (std::optional<BlendedNode> blended = tryReuse(); blended.has_value()) {
+                if (std::optional<BlendedNode> blended = tryReuse(asToken); blended.has_value()) {
                     return *std::move(blended);
                 }
 
+                // Couldn't take it. Break a node down to its first child, or skip a token, and try again.
                 if (m_oldTreeCursor.nodeOrToken()->isNode()) {
                     m_oldTreeCursor = m_oldTreeCursor.moveToFirstChild();
                 } else {
-                    skipOldToken();
+                    skipCurrent(m_oldTreeCursor.nodeOrToken());
                 }
             }
         }
@@ -179,27 +159,23 @@ namespace vela::parse {
 
     void Blender::Reader::skipOldElement() {
         assert(!m_oldTreeCursor.isFinished());
+        assert(m_changeDelta < 0);
+
+        const NodePos deficit = static_cast<NodePos>(-m_changeDelta);
 
         // Greedily take the largest element (preferably a node) that is smaller than the change delta.
         while (m_oldTreeCursor.nodeOrToken()->isNode()) {
-            const SyntaxNode *node = static_cast<const SyntaxNode *>(m_oldTreeCursor.nodeOrToken());
-            if (node->fullWidth() <= m_changeDelta && !intersectsCurrentChange(node)) {
+            const SyntaxElement *node = m_oldTreeCursor.nodeOrToken();
+            if (node->fullWidth() <= deficit && !intersectsCurrentChange(node)) {
                 skipCurrent(node);
                 return;
             }
 
-            m_oldTreeCursor = m_oldTreeCursor.moveToFirstChild();
-        }
-
-        skipCurrent(m_oldTreeCursor.nodeOrToken());
-    }
-
-    void Blender::Reader::skipOldToken() {
-        assert(!m_oldTreeCursor.isFinished());
-
-        m_oldTreeCursor = m_oldTreeCursor.moveToFirstToken();
-        if (m_oldTreeCursor.isFinished()) {
-            return;
+            Cursor child = m_oldTreeCursor.moveToFirstChild();
+            if (child.nodeOrToken() == nullptr) {
+                break;
+            }
+            m_oldTreeCursor = child;
         }
 
         skipCurrent(m_oldTreeCursor.nodeOrToken());
@@ -212,71 +188,91 @@ namespace vela::parse {
     }
 
     void Blender::Reader::skipPastChanges() {
-        NodePos oldPos = m_oldTreeCursor.nodeOrToken()->position();
-        while (m_currChange < m_changes->size() && oldPos >= m_changes->operator[](m_currChange).range().end) {
+        if (m_oldTreeCursor.nodeOrToken() == nullptr) {
+            return;
+        }
+
+        const NodePos oldPosition = m_oldTreeCursor.nodeOrToken()->position();
+        while (m_currChange <= m_changes->size() && oldPosition >= m_changes->operator[](m_currChange).range().end) {
             m_changeDelta += m_changes->operator[](m_currChange).delta();
             ++m_currChange;
         }
     }
 
-    bool Blender::Reader::intersectsCurrentChange(const SyntaxElement *element) const {
+    BlendedNode Blender::Reader::readNewToken() {
+        assert(m_changeDelta > 0 || m_oldTreeCursor.isFinished());
+
+        GreenRef<const GreenToken> token = m_lexer->lexAt(m_newPosition);
+        const NodePos width = token->width();
+
+        m_newPosition += width;
+        m_changeDelta -= width;
+        skipPastChanges();
+
+        return createBlendedNode(nullptr, std::move(token));
+    }
+
+    std::optional<BlendedNode> Blender::Reader::tryReuse(const bool asToken) {
+        if (asToken) {
+            m_oldTreeCursor = m_oldTreeCursor.moveToFirstToken();
+        }
+
+        const SyntaxElement *curr = m_oldTreeCursor.nodeOrToken();
+        if (curr == nullptr || !canReuse(curr)) {
+            return std::nullopt;
+        }
+
+        m_newPosition += curr->fullWidth();
+        m_oldTreeCursor = m_oldTreeCursor.moveToNextSibling(m_oldTreeCursor);
+
+        return curr->isNode()
+            ? createBlendedNode(static_cast<const SyntaxNode *>(curr), nullptr)
+            : createBlendedNode(nullptr, GreenRef(static_cast<const GreenToken *>(curr->green())));
+    }
+
+    bool Blender::Reader::intersectsCurrentChange(const SyntaxElement *nodeOrToken) const {
         if (m_currChange >= m_changes->size()) {
             return false;
         }
 
-        shared::Range oldRange = element->fullSpan();
-        shared::Range changeRange = m_changes->operator[](m_currChange).range();
-
-        return oldRange.intersects(changeRange);
+        // Touching boundaries counts as intersection.
+        return nodeOrToken->fullSpan().intersects(m_changes->operator[](m_currChange).range());
     }
 
-    BlendedNode Blender::Reader::readNewToken() {
-        assert(m_changeDelta > 0 || m_oldTreeCursor.isFinished());
-
-        // Pull a token corresponding to the current change that has already been lexed.
-
-    }
-
-    std::optional<BlendedNode> Blender::Reader::tryReuse() {
-        const SyntaxElement *current = m_oldTreeCursor.nodeOrToken();
-        if (!canReuse(current)) {
-            return std::nullopt;
-        }
-
-        m_newPosition += current->fullWidth();
-        m_oldTreeCursor = m_oldTreeCursor.moveToNextSibling(m_oldTreeCursor);
-
-        return createBlendedNode(current->green());
-    }
-
-    bool Blender::Reader::canReuse(const SyntaxElement *element) const {
-        const GreenNode *green = element->green();
+    bool Blender::Reader::canReuse(const SyntaxElement *nodeOrToken) const {
+        const GreenNode *green = nodeOrToken->green();
 
         // The only non-error or valid-for-reuse 0-width token that exists is the EofToken.
-        if (element->fullWidth() == 0) {
+        if (nodeOrToken->fullWidth() == 0) {
             return false;
         }
 
         // Obviously, if it intersects a change we cannot use it.
-        if (intersectsCurrentChange(element)) {
+        if (intersectsCurrentChange(nodeOrToken)) {
             return false;
         }
 
-        // Nodes with diagnostics can't be reused
-        if (green->containsDiagnostics() ||
-            (green->isToken() && green->containsSkippedText()
-                && element->parent() != nullptr && element->parent()->green()->containsDiagnostics()))
+        // Nodes with diagnostics can't be reused.
+        if (green->containsDiagnostics()
+            || (green->isToken() && green->containsSkippedText()
+                && nodeOrToken->parent() != nullptr && nodeOrToken->parent()->containsDiagnostics()))
         {
+            return false;
+        }
+
+        // Parser fabricated tokens are not reusable.
+        if (green->isToken() && isParserFabricatedToken(green->kind())) {
             return false;
         }
 
         return true;
     }
 
-    BlendedNode Blender::Reader::createBlendedNode(const GreenNode *green) const {
+    BlendedNode Blender::Reader::createBlendedNode(const SyntaxNode *node, GreenRef<const GreenToken> token) const {
         return BlendedNode{
-            .green = green,
-            .blender = Blender(m_arena, m_oldTreeCursor, m_changes, m_currChange, m_changeDelta, m_newPosition)
+            .node = node,
+            .token = std::move(token),
+            .blender = Blender(m_lexer, m_oldTreeCursor, m_changes, m_currChange, m_changeDelta, m_newPosition)
         };
     }
 } // namespace vela::parse
