@@ -22,18 +22,6 @@ namespace vela::parse {
         GreenRef<const GreenCompilationUnitSyntax> parseCompilationUnitSyntax();
 
     private:
-        template <typename T, typename... Args> requires std::is_base_of_v<GreenNode, T>
-        GreenRef<const T> makeNonterminal(Args&&... args) const {
-            return m_nodeFactory.create(std::forward<Args>(args)...);
-        }
-
-        template <typename T, typename F>
-            requires std::is_base_of_v<GreenNode, T> &&
-                std::is_invocable_v<GreenRef<const T>, F, std::span<const GreenRef<const GreenNode>>>
-        GreenRef<const T> makeNonterminal(F &&f, std::span<const GreenRef<const GreenNode>> children) const {
-            return m_nodeFactory.create(std::forward<F>(f), children);
-        }
-
         template <typename T> requires std::is_base_of_v<GreenNode, T>
         GreenRef<const T> handleStackLimitExceededFailure(NodePos pos, GreenRef<const T> ref) {
 
@@ -48,8 +36,14 @@ namespace vela::parse {
                 handleStackLimitExceededFailure(_, std::forward<FEmpty>(makeEmpty)());
             }
 
-            return parse();
+            return std::forward<FParse>(parse)();
         }
+
+        GreenRef<const GreenToken> eatToken();
+        GreenRef<const GreenToken> expectEatToken(NodeKind kind);
+        GreenRef<const GreenToken> tryEatToken(NodeKind kind);
+
+        GreenRef<const GreenCompilationUnitSyntax> parseCompilationUnitSyntaxCore();
 
         GreenLexer &m_lexer;
         GreenTokenFactory &m_tokenFactory;

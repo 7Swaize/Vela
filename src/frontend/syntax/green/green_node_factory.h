@@ -2,6 +2,7 @@
 #define VELA_GREEN_NODE_FACTORY_H
 
 #include <array>
+#include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <memory>
@@ -30,7 +31,7 @@ namespace vela::parse {
         template <typename T, typename... Children>
             requires (std::convertible_to<Children, GreenRef<const GreenNode>> && ...) &&
                 std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T>
-        GreenRef<const T> create(Children &&...children) const {
+        GreenRef<const T> make(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
             const auto build = [&] -> GreenRef<const T> {
                 return shared::make_intrusive<T>(std::forward<Children>(children)...);
@@ -45,7 +46,7 @@ namespace vela::parse {
             }
         }
 
-        GreenRef<const GreenNodeList> createList(NodeKind kind, std::vector<GreenRef<const GreenNode>> children) const {
+        GreenRef<const GreenNodeList> makeList(NodeKind kind, std::vector<GreenRef<const GreenNode>> &&children) const {
             assert((kind == NodeKind::ListSyntax || kind == NodeKind::SeparatedListSyntax)
                 && "target kind must be of variable-length list");
 
