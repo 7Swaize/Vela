@@ -411,12 +411,6 @@ namespace vela::parse {
     private:
         std::vector<GreenRef<const GreenNode>> m_slots;
     };
-
-    class GreenTriviaList final : public GreenNodeList {
-    public:
-        explicit GreenTriviaList(std::vector<GreenRef<const GreenNode>> slots)
-            : GreenNodeList(NodeKind::ListSyntax, std::move(slots)) { }
-    };
 } // namespace vela::parse
 
 #endif //VELA_GREEN_NODE_H

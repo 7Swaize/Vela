@@ -1,5 +1,5 @@
-#ifndef VELA_GREEN_FACTORY_H
-#define VELA_GREEN_FACTORY_H
+#ifndef VELA_GREEN_NODE_FACTORY_H
+#define VELA_GREEN_NODE_FACTORY_H
 
 #include <array>
 #include <concepts>
@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <type_traits>
+#include <vector>
 
 #include "green_node.h"
 #include "shared/intrusive_ptr.h"
@@ -31,68 +32,42 @@ namespace vela::parse {
                 std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T>
         GreenRef<const T> create(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
+            const auto build = [&] -> GreenRef<const T> {
+                return shared::make_intrusive<T>(std::forward<Children>(children)...);
+            };
 
             if constexpr (sizeof...(Children) > kMaxChildrenForCacheEligibility) {
-                return shared::make_intrusive<T>(std::forward<Children>(children)...);
+                return build();
             } else {
                 std::array<const GreenNode *, sizeof...(Children)> kids = { children.get()... };
 
-                if (!allCacheable(kids)) {
-                    return shared::make_intrusive<T>(std::forward<Children>(children)...);
-                }
-
-                GreenRef<const GreenNode> &slot = m_slots.get()->operator[](hashOf(kind, kids) % kMaxCacheSize);
-
-                if (matches(slot.get(), kind, kids)) {
-                    return GreenRef<const T>(static_cast<const T *>(slot.get()));
-                }
-
-                GreenRef<const T> ref = shared::make_intrusive<T>(std::forward<Children>(children)...);
-                if (isCacheable(ref.get())) {
-                    slot = ref;
-                }
-
-                return ref;
+                return getOrCreate<T>(kind, build, kids);
             }
         }
 
-        template <typename T, typename F>
-            requires std::is_base_of_v<GreenNodeList, T> &&
-                std::is_invocable_r_v<GreenRef<const T>, F, std::span<const GreenRef<const GreenNode>>>
-        GreenRef<const T> create(F &&factory, std::span<const GreenRef<const GreenNode>> children) const {
+        GreenRef<const GreenNodeList> createList(NodeKind kind, std::vector<GreenRef<const GreenNode>> children) const {
+            assert((kind == NodeKind::ListSyntax || kind == NodeKind::SeparatedListSyntax)
+                && "target kind must be of variable-length list");
+
             if (children.empty()) {
                 return nullptr;
             }
 
+            const auto build = [&] -> GreenRef<const GreenNodeList> {
+                return shared::make_intrusive<GreenNodeList>(kind, std::move(children));
+            };
+
             if (children.size() > kMaxChildrenForCacheEligibility) {
-                return std::forward<F>(factory)(children);
+                return build();
             }
 
             std::array<const GreenNode *, kMaxChildrenForCacheEligibility> buffer{};
             for (std::size_t i = 0; i < children.size(); ++i) {
                 buffer[i] = children[i].get();
             }
-            const std::span kids(buffer.data(), children.size());
 
-            if (!allCacheable(kids)) {
-                return std::forward<F>(factory)(children);
-            }
-
-            constexpr NodeKind kind = GreenKindOf<T>::value;
-            GreenRef<const GreenNode> &slot = m_slots.get()->operator[](hashOf(kind, kids) % kMaxCacheSize);
-
-            if (matches(slot.get(), kind, kids)) {
-                return GreenRef<const T>(static_cast<const T *>(slot.get()));
-            }
-
-            GreenRef<const T> ref = std::forward<F>(factory)(children);
-            if (isCacheable(ref.get())) {
-                slot = ref;
-            }
-
-            return ref;
+            return getOrCreate<GreenNodeList>(kind, build, std::span(buffer.data(), children.size()));
         }
-
 
     private:
         static constexpr std::size_t kMaxChildrenForCacheEligibility = 3;
@@ -105,10 +80,32 @@ namespace vela::parse {
 
         static bool matches(const GreenNode *node, NodeKind kind, std::span<const GreenNode *> kids);
 
+        template <typename T, typename F>
+            requires std::is_base_of_v<GreenNode, T> &&
+                std::is_invocable_r_v<GreenRef<const T>, F>
+        GreenRef<const T> getOrCreate(NodeKind kind, F &&factory, std::span<const GreenNode *> children) const {
+            if (!allCacheable(children)) {
+                return std::forward<F>(factory)();
+            }
+
+            GreenRef<const GreenNode> &slot = m_slots.get()->operator[](hashOf(kind, children) % kMaxCacheSize);
+
+            if (matches(slot.get(), kind, children)) {
+                return GreenRef<const T>(static_cast<const T *>(slot.get()));
+            }
+
+            GreenRef<const T> ref = std::forward<F>(factory)();
+            if (isCacheable(ref.get())) {
+                slot = ref;
+            }
+
+            return ref;
+        }
+
         // 65,536 slots at 8 bytes each. No need to store it inline on stack; we move it to the heap.
         std::unique_ptr<std::array<GreenRef<const GreenNode>, kMaxCacheSize>> m_slots =
             std::make_unique<std::array<GreenRef<const GreenNode>, kMaxCacheSize>>();
     };
 } // namespace vela::parse
 
-#endif //VELA_GREEN_FACTORY_H
+#endif //VELA_GREEN_NODE_FACTORY_H
