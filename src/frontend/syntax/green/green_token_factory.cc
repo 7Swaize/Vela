@@ -6,7 +6,7 @@ namespace vela::parse {
         m_tab = shared::make_intrusive<GreenTrivia>(NodeKind::TabsTrivia, "\t");
         m_lf = shared::make_intrusive<GreenTrivia>(NodeKind::NewlineTrivia, "\n");
 
-        for (std::size_t i = static_cast<std::size_t>(kFirstFixedKind); i <= static_cast<std::size_t>(kLastFixedKind); ++i) {
+        for (std::size_t i = static_cast<std::size_t>(kFirstFixedLexKind); i <= static_cast<std::size_t>(kLastFixedLexKind); ++i) {
             const lex::TokenKind lexKind = static_cast<lex::TokenKind>(i);
             const NodeKind kind = toNodeKind(lexKind);
             const std::size_t slot = slotIndexOf(kind);
