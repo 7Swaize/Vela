@@ -185,7 +185,10 @@ namespace vela::parse {
             }
         }
 
-        virtual int slotCountSlow() const { assert(false && "the implementation should override if this is called"); }
+        virtual int slotCountSlow() const {
+            assert(false && "the implementation should override if this is called");
+            return 0;
+        }
 
         void setFlags(NodeFlags flags) { m_data.setFlags(flags); }
         void setSlotCount(int n) {
