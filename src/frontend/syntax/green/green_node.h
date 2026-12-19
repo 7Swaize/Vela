@@ -268,7 +268,14 @@ namespace vela::parse {
         GreenTrivia(NodeKind kind, std::string_view text, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
             : GreenNode(kind, std::move(diagnostics)), m_text(text)
         {
-            setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
+            NodeFlags initial = NodeFlags::IsNotMissing;
+            if (kind == NodeKind::UnexpectedToken) {
+                initial = NodeFlags::ContainsSkippedText;
+            } else if (kind == NodeKind::MissingToken) {
+                initial = NodeFlags::None;
+            }
+
+            setFlags(initial);
             setFullWidth(static_cast<NodePos>(text.size()));
         }
 
@@ -298,7 +305,14 @@ namespace vela::parse {
             : GreenNode(kind, std::move(diagnostics)), m_internedText(m_internedText),
               m_leading(std::move(leading)), m_trailing(std::move(trailing))
         {
-            setFlags(kind == NodeKind::UnexpectedToken ? NodeFlags::ContainsSkippedText : NodeFlags::IsNotMissing);
+            NodeFlags initial = NodeFlags::IsNotMissing;
+            if (kind == NodeKind::UnexpectedToken) {
+                initial = NodeFlags::ContainsSkippedText;
+            } else if (kind == NodeKind::MissingToken) {
+                initial = NodeFlags::None;
+            }
+
+            setFlags(initial);
             setFullWidth(static_cast<NodePos>(m_internedText.size));
 
             if (m_leading != nullptr) {
