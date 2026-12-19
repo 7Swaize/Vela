@@ -1,7 +1,6 @@
 #ifndef VELA_PARSER_H
 #define VELA_PARSER_H
 
-#include <span>
 #include <type_traits>
 
 #include "blender.h"
@@ -24,7 +23,9 @@ namespace vela::parse {
     private:
         template <typename T> requires std::is_base_of_v<GreenNode, T>
         GreenRef<const T> handleStackLimitExceededFailure(NodePos pos, GreenRef<const T> ref) {
-
+            // TODO: complete
+            (void)(pos);
+            return ref;
         }
 
         template <typename T, typename FParse, typename FEmpty>
@@ -33,7 +34,7 @@ namespace vela::parse {
                 std::is_invocable_r_v<GreenRef<const T>, FEmpty>
         GreenRef<const T> parseWithStackGuard(FParse &&parse, FEmpty &&makeEmpty) {
             if (!shared::sufficient_stack_space_remains()) {
-                handleStackLimitExceededFailure(_, std::forward<FEmpty>(makeEmpty)());
+                handleStackLimitExceededFailure(m_blender.newPosition(), std::forward<FEmpty>(makeEmpty)());
             }
 
             return std::forward<FParse>(parse)();
