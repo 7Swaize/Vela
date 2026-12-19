@@ -140,7 +140,7 @@ namespace vela::lex::neon {
         // Token starts
         uint16_t prev_ident = (ident << 1) | state.ident_carry;
         state.ident_carry = ident >> 15;
-        LexPos starts = (ident & ~prev_ident) | (punct & ~second) | str_start | ws | real_cstarts | bad;
+        uint16_t starts = (ident & ~prev_ident) | (punct & ~second) | str_start | ws | real_cstarts | bad;
 
         masks = {
             .ident = ident,

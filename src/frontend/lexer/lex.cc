@@ -20,7 +20,7 @@ namespace vela::lex {
             std::vector<backend::MaskType> ident, digits,
                     real_quotes, pair, ws, real_comment; // per-block masks kept for stage 2
 
-            explicit Stage1(const lex::LexPos nBlocks) {
+            explicit Stage1(const LexPos nBlocks) {
                 ident.reserve(nBlocks);
                 digits.reserve(nBlocks);
                 real_quotes.reserve(nBlocks);
@@ -30,13 +30,13 @@ namespace vela::lex {
             }
         };
 
-        // Just wraps a normal Token and adds 'end' property for propagation
+        // Just wraps a normal Token and adds 'end' property for propagation.
         struct WrappedToken {
             LexPos width;
             LexPos end;
             TokenKind kind;
         };
-    }
+    } // namespace
 
     static void stage1(const uint8_t *source, const LexPos nBlocks, Stage1 &stage) {
         BlockState<backend::MaskType> state{};
@@ -52,7 +52,9 @@ namespace vela::lex {
             stage.ws.push_back(masks.ws);
             stage.real_comment.push_back(masks.real_comment);
 
-            LexPos x = masks.starts, base = kMaskWidth * i;
+            backend::MaskType x = masks.starts;
+            const LexPos base = kMaskWidth * i;
+
             while (x) {
                 stage.starts.push_back(base + static_cast<LexPos>(std::countr_zero(x)));
                 x &= x - 1; // clears rightmost bit
@@ -343,7 +345,7 @@ namespace vela::lex {
         return stage2(m_src.data(), static_cast<LexPos>(m_src.rawSize()), stage, true);
     }
 
-    std::vector<Token> Lexer::lex_subset(const lex::LexPos start, const lex::LexPos end) const {
+    std::vector<Token> Lexer::lexSubset(const LexPos start, const LexPos end) const {
         const shared::FileSourceBuffer<backend::SimdWord> subset =
             shared::FileSourceBuffer<backend::SimdWord>::from_subset(m_src, start, end);
         const auto nBlocks = static_cast<LexPos>(subset.alignedSize() / sizeof(backend::SimdWord));

@@ -31,7 +31,7 @@ namespace vela::lex {
     struct BlockMasks {
         T ident, punct, digits, ws, quote, bslash, escaped, real_quotes,
                 in_str, pair, second, str_start, real_comment, cstarts, bad;
-        LexPos starts;
+        T starts;
     };
 
     // I don't want to go through the work of a vectorized mask creation process right now.
