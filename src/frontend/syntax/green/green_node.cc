@@ -15,4 +15,4 @@ namespace vela::parse {
             delete node;
         }
     }
-}
+} // namespace vela::parse

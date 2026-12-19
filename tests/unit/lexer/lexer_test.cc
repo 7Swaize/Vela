@@ -20,7 +20,7 @@ namespace {
     using K = TokenKind;
 
     constexpr vela::shared::SourceBufferCreationConfig kBufferCreationConfig{
-        .paddingBeyondBoundary = 2,
+        .paddingBeyondBoundary = Lexer::kMaxLexerLookahead,
         .additionalPaddingValue = '\0',
         .maxFileSize = std::numeric_limits<backend::MaskType>::max(),
     };
