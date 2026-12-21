@@ -5,6 +5,7 @@
 #include <cassert>
 #include <concepts>
 #include <cstddef>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <type_traits>
@@ -46,7 +47,7 @@ namespace vela::parse {
             }
         }
 
-        GreenRef<const GreenNodeList> makeList(NodeKind kind, std::vector<GreenRef<const GreenNode>> &&children) const {
+        GreenRef<const GreenNodeList> makeList(NodeKind kind, std::span<GreenRef<const GreenNode>> children) const {
             assert((kind == NodeKind::ListSyntax || kind == NodeKind::SeparatedListSyntax)
                 && "target kind must be of variable-length list");
 
@@ -55,7 +56,8 @@ namespace vela::parse {
             }
 
             const auto build = [&] -> GreenRef<const GreenNodeList> {
-                return GreenNodeList::create(kind, std::move(children));
+                std::vector buffer(std::make_move_iterator(children.begin()), std::make_move_iterator(children.end()));
+                return GreenNodeList::create(kind, std::move(buffer));
             };
 
             if (children.size() > kMaxChildrenForCacheEligibility) {
