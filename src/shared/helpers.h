@@ -69,7 +69,7 @@ namespace vela::shared {
         // But, lets say we are on MacOS and total stack size for worker threads is 512 KB. 64 KB is already 1/8
         // of the total stack space.
         inline constexpr std::size_t max_speculative_stack_frame_size = 64 * 1024;
-        static thread_local std::uintptr_t g_stack_limit = query_stack_low() + static_cast<std::uintptr_t>(max_speculative_stack_frame_size);
+        static thread_local std::uintptr_t g_stack_limit = query_stack_low();
     } // namespace detail
 
     // clang-format off
@@ -107,9 +107,10 @@ namespace vela::shared {
         return value.has_value() ? value->size() : 0;
     }
 
+    template <std::size_t Margin = detail::max_speculative_stack_frame_size>
     VELA_FORCE_INLINE bool sufficient_stack_space_remains() {
         char probe;
-        return reinterpret_cast<std::uintptr_t>(&probe) > detail::g_stack_limit;
+        return reinterpret_cast<std::uintptr_t>(&probe) + Margin > detail::g_stack_limit;
     }
 
     // See ref: https://www.cppstories.com/2019/02/2lines3featuresoverload.html/

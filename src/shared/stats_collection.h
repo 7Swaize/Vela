@@ -29,6 +29,8 @@ namespace vela::shared {
         constexpr Counter &operator--() { return *this; }
         constexpr Counter &operator+=(std::uint64_t) { return *this; }
         constexpr Counter &operator-=(std::uint64_t) { return *this; }
+
+        constexpr Counter &setIfGreaterThanCurrent(std::uint64_t) { return *this; }
     };
 
     template <>
@@ -73,6 +75,12 @@ namespace vela::shared {
             }
 
             m_v.fetch_sub(v, std::memory_order_relaxed);
+            return *this;
+        }
+
+        constexpr Counter &setIfGreaterThanCurrent(std::uint64_t v) {
+            std::uint64_t current = m_v.load(std::memory_order_relaxed);
+            while (v > current && !m_v.compare_exchange_weak(current, v, std::memory_order_relaxed)) { }
             return *this;
         }
 
