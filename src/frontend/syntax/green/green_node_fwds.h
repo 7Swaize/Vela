@@ -83,7 +83,6 @@ namespace vela::parse {
     X(ArrowToken)                              \
     X(FatArrowToken)                           \
     X(ErrorToken)                              \
-    X(MissingToken)                            \
 
 #define VELA_NONTERMINAL_SYNTAX_NODE_KINDS(X)  \
     X(CompilationUnitSyntax)                   \

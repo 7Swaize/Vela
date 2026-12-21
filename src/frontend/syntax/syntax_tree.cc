@@ -4,7 +4,7 @@
 
 namespace vela::parse {
     // ReSharper disable once CppPassValueParameterByConstReference
-    SyntaxTree::SyntaxTree(GreenRef<GreenCompilationUnitSyntax> greenRoot, std::shared_ptr<shared::StringInterner> interner)
+    SyntaxTree::SyntaxTree(GreenRef<const GreenCompilationUnitSyntax> greenRoot, std::shared_ptr<shared::StringInterner> interner)
         : m_greenRoot(std::move(greenRoot)), m_interner(std::move(interner)) { }
 
     std::span<Diagnostic *> SyntaxTree::diagnostics() const { return m_greenRoot->diagnostics(); }

@@ -9,7 +9,6 @@
 #include "green_node.h"
 #include "frontend/diagnostic.h"
 #include "frontend/lexer/token.h"
-#include "shared/intrusive_ptr.h"
 #include "shared/string_intern.h"
 
 namespace vela::parse {
@@ -65,7 +64,7 @@ namespace vela::parse {
                 }
             }
 
-            return shared::make_intrusive<GreenToken>(
+            return GreenToken::create(
                 kind, m_text[slot], GreenRef(leading), GreenRef(trailing), std::move(diagnostics)
             );
         }
@@ -76,7 +75,7 @@ namespace vela::parse {
                                             const GreenNode *trailing = nullptr,
                                             std::vector<Diagnostic *> diagnostics = {}) const
         {
-            return shared::make_intrusive<GreenToken>(
+            return GreenToken::create(
                 kind, m_interner.intern(text), GreenRef(leading), GreenRef(trailing), std::move(diagnostics)
             );
         }
@@ -94,7 +93,19 @@ namespace vela::parse {
                 return m_lf;
             }
 
-            return shared::make_intrusive<GreenTrivia>(kind, text);
+            return GreenTrivia::create(kind, text);
+        }
+
+        GreenRef<const GreenToken> createMissing(NodeKind expectedKind) {
+            if (isFixed(expectedKind)) {
+                return m_missingBare[slotIndexOf(expectedKind)];
+            }
+
+            if (expectedKind == NodeKind::IdentifierToken) {
+                return m_missingIdentifierTokenWithNoTrivia;
+            }
+
+            return GreenToken::createMissing(expectedKind);
         }
 
     private:
@@ -113,8 +124,11 @@ namespace vela::parse {
         GreenRef<const GreenTrivia> m_tab;
         GreenRef<const GreenTrivia> m_lf;
 
+        GreenRef<const GreenToken> m_missingIdentifierTokenWithNoTrivia;
+
         std::array<shared::InternedString, kFixedKindCount> m_text;
         std::array<GreenRef<const GreenToken>, kFixedKindCount> m_bare;
+        std::array<GreenRef<const GreenToken>, kFixedKindCount> m_missingBare;
 
         // TODO: Look into the frequency of tokens that have leading tabs or spaces and one trailing space.
         // These are the first words of a new line. We already have an 'm_trailingLf' cache; if it's shown

@@ -30,11 +30,12 @@ namespace vela::parse {
 
         template <typename T, typename... Children>
             requires (std::convertible_to<Children, GreenRef<const GreenNode>> && ...) &&
-                std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T>
+                std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T> &&
+                GreenRefMakeableWith<T, std::array<GreenRef<const GreenNode>, sizeof...(Children)>>
         GreenRef<const T> make(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
             const auto build = [&] -> GreenRef<const T> {
-                return shared::make_intrusive<T>(std::forward<Children>(children)...);
+                return T::make(std::forward<Children>(children)...);
             };
 
             if constexpr (sizeof...(Children) > kMaxChildrenForCacheEligibility) {
@@ -55,7 +56,7 @@ namespace vela::parse {
             }
 
             const auto build = [&] -> GreenRef<const GreenNodeList> {
-                return shared::make_intrusive<GreenNodeList>(kind, std::move(children));
+                return GreenNodeList::create(kind, std::move(children));
             };
 
             if (children.size() > kMaxChildrenForCacheEligibility) {

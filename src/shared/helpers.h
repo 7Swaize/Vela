@@ -109,7 +109,7 @@ namespace vela::shared {
 
     VELA_FORCE_INLINE bool sufficient_stack_space_remains() {
         char probe;
-        return reinterpret_cast<std::uintptr_t>(&probe) < detail::g_stack_limit;
+        return reinterpret_cast<std::uintptr_t>(&probe) > detail::g_stack_limit;
     }
 
     // See ref: https://www.cppstories.com/2019/02/2lines3featuresoverload.html/

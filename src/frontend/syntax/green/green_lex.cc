@@ -166,12 +166,12 @@ namespace vela::parse {
             }
 
             m_entries.push_back(Entry{
-                .fullStart  = fullStart,
+                .fullStart = fullStart,
                 .tokenStart = tokenStart,
-                .tokenEnd   = tokenEnd,
-                .fullEnd    = fullEnd,
-                .leadRaw    = leadRaw,
-                .tokRaw     = tokIdx,
+                .tokenEnd = tokenEnd,
+                .fullEnd = fullEnd,
+                .leadRaw = leadRaw,
+                .tokRaw = tokIdx,
             });
 
             curr = fullEnd;

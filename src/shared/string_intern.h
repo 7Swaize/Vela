@@ -1,6 +1,7 @@
 #ifndef VELA_STRING_INTERN_H
 #define VELA_STRING_INTERN_H
 
+#include <cassert>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -9,10 +10,9 @@
 
 namespace vela::shared {
     struct InternedString {
-        int id;
-
-        // TODO: I really want to remove this size variable, since it is only used for setting the full width of the GreenToken.
-        int size;
+        // Id = 0 reserved for empty string.
+        int id = 0;
+        int size = 0;
 
         auto operator<=>(const InternedString &a) const noexcept = default;
     };
@@ -34,22 +34,33 @@ namespace vela::shared {
     //    be much easier pair with a memory arena.
     class StringInterner {
     public:
+        StringInterner() {
+            auto [it, _] = m_map.emplace("", InternedString{});
+            m_cache.push_back(it->first);
+        }
+
         InternedString intern(std::string_view str) {
+            if (str.empty()) {
+                return InternedString{};
+            }
+
             if (auto it = m_map.find(std::string(str)); it != m_map.end()) {
                 return it->second;
             }
 
-            InternedString id {
+            InternedString interned {
                 .id = static_cast<int>(m_cache.size()),
                 .size = static_cast<int>(str.size())
             };
-            m_cache.emplace_back(str);
-            m_map.emplace(m_cache.back(), id);
 
-            return id;
+            auto [it, _] = m_map.emplace(std::string(str), interned);
+            m_cache.push_back(it->first);
+
+            return interned;
         }
 
         std::string_view resolve(InternedString interned) const noexcept {
+            assert(static_cast<std::size_t>(interned.size) < m_cache.size());
             return m_cache[static_cast<std::size_t>(interned.id)];
         }
 

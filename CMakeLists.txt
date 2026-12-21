@@ -35,7 +35,7 @@ else ()
         -Wshadow -Wconversion -Wsign-conversion
         -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual
         -Wcast-align -Wunused -Wnull-dereference -Wdouble-promotion
-        -Wformat=2 -Wimplicit-fallthrough
+        -Wformat=2 -Wimplicit-fallthrough -Wpessimizing-move
 
         $<$<CONFIG:Debug>:-O0 -g3 -fno-omit-frame-pointer>
 

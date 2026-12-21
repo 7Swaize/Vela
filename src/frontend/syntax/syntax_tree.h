@@ -26,7 +26,7 @@ namespace vela::parse {
         // the syntax tree (and thus cannot outlive the compilation), we are guaranteed that holding just
         // the root will keep everything we need alive. Avoiding a GreenRef<T> on every red node also allows
         // for trivial destruction within the memory arena (i.e. a GreenRef<T> member prevents trival destruction).
-        SyntaxTree(GreenRef<GreenCompilationUnitSyntax> greenRoot, std::shared_ptr<shared::StringInterner> interner);
+        SyntaxTree(GreenRef<const GreenCompilationUnitSyntax> greenRoot, std::shared_ptr<shared::StringInterner> interner);
 
         SyntaxTree(const SyntaxTree &) = delete;
         SyntaxTree &operator=(const SyntaxTree &) = delete;
@@ -45,7 +45,7 @@ namespace vela::parse {
         std::span<Diagnostic *> diagnostics() const;
 
     private:
-        GreenRef<GreenCompilationUnitSyntax> m_greenRoot;
+        GreenRef<const GreenCompilationUnitSyntax> m_greenRoot;
         const CompilationUnitSyntax *m_root = nullptr;
         shared::ArenaAllocator m_arena;
 

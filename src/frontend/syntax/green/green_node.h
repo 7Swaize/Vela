@@ -15,6 +15,7 @@
 #include "frontend/diagnostic.h"
 #include "shared/preprocessor.h"
 #include "shared/string_intern.h"
+#include "shared/typing.h"
 
 namespace vela::parse {
     enum class NodeKind : uint16_t {
@@ -55,6 +56,21 @@ namespace vela::parse {
         );
     }
 
+    struct GreenCreationAccess {
+        template <shared::ConcreteClass T, typename... Args> requires std::is_base_of_v<GreenNode, T>
+        static GreenRef<const T> make(Args &&...args) {
+            return GreenRef<const T>(new T(std::forward<Args>(args)...));
+        }
+
+        template <typename T, typename... Args>
+        static constexpr bool can_make = requires(Args &&...args) {
+            { T::make(std::forward<Args>(args)...) } -> std::same_as<GreenRef<const T>>;
+        };
+    };
+
+    template <typename T, typename... Args>
+    concept GreenRefMakeableWith = GreenCreationAccess::can_make<T, Args...>;
+
     class GreenNode {
     public:
         GreenNode(const GreenNode &) = delete;
@@ -74,6 +90,8 @@ namespace vela::parse {
         // 2. It simplifies the refactor.
         virtual const GreenNode *slot(int index) const = 0;
 
+        virtual GreenRef<const GreenNode> withDiagnostics(std::vector<Diagnostic *> diagnostics) const = 0;
+
         int slotCount() const {
             // It is highly unlikely we have a node with more than 4096 slots.
             if (VELA_UNLIKELY(m_data.slotCount() == SlotCountOverflow)) {
@@ -89,7 +107,7 @@ namespace vela::parse {
         // However, this relies on the fact that every type of token is contained within the macro 'VELA_TERMINAL_SYNTAX_NODE_KINDS'.
         // If not, a singular check like this is not valid, and we would have to disjointly check the other range of tokens.
         bool isToken() const {
-            return m_kind >= NodeKind::EofToken && m_kind <= NodeKind::MissingToken;
+            return m_kind >= NodeKind::EofToken && m_kind <= NodeKind::ErrorToken;
         }
         bool isNode() const { return !isToken(); }
 
@@ -102,8 +120,10 @@ namespace vela::parse {
 
         NodeFlags flags() const { return m_data.flags(); }
         bool hasFlag(NodeFlags flag) const { return static_cast<int>(m_data.flags() & flag); }
+
         bool containsDiagnostics() const { return hasFlag(NodeFlags::ContainsDiagnostics); }
         bool containsSkippedText() const { return hasFlag(NodeFlags::ContainsSkippedText); }
+        bool isMissing() const { return !hasFlag(NodeFlags::IsNotMissing); }
 
         NodePos fullWidth() const { return m_fullWidth; }
         NodePos width() const { return m_fullWidth - leadingTriviaWidth() - trailingTriviaWidth(); }
@@ -201,6 +221,11 @@ namespace vela::parse {
             m_fullWidth += node->m_fullWidth;
         }
 
+        // This allows us to avoid creating a new node if there are actually no diagnostics to attach.
+        bool canElideCreationWithDiagnosticsUnchanged(const std::vector<Diagnostic *> &diagnostics) const {
+            return diagnostics.empty() && !hasFlag(NodeFlags::HasDiagnosticsDirectly);
+        }
+
         static void childUnlinkHelperForRefCountedCollection(GreenRef<const GreenNode> &ref, std::vector<const GreenNode *> &worklist) {
             if (const GreenNode *ptr = ref.detach(); ptr != nullptr && --ptr->m_refCount == 0) {
                 worklist.push_back(ptr);
@@ -208,7 +233,6 @@ namespace vela::parse {
         }
 
         inline static std::unordered_map<const GreenNode *, std::vector<Diagnostic *>> m_diagnosticsTable;
-        inline static std::vector<Diagnostic *> emptyDiagnosticsBuf = {};
 
         constexpr static uint16_t SlotCountOverflow = 0b0000111111111111;
 
@@ -265,25 +289,24 @@ namespace vela::parse {
 
     class GreenTrivia final : public GreenNode {
     public:
-        GreenTrivia(NodeKind kind, std::string_view text, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNode(kind, std::move(diagnostics)), m_text(text)
-        {
-            NodeFlags initial = NodeFlags::IsNotMissing;
-            if (kind == NodeKind::UnexpectedToken) {
-                initial = NodeFlags::ContainsSkippedText;
-            } else if (kind == NodeKind::MissingToken) {
-                initial = NodeFlags::None;
+        static GreenRef<const GreenTrivia> create(NodeKind kind,
+                                                  std::string_view text,
+                                                  std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenTrivia>(kind, text, std::move(diagnostics));
+        }
+
+        GreenRef<const GreenNode> withDiagnostics(std::vector<Diagnostic *> diagnostics) const override {
+            if (canElideCreationWithDiagnosticsUnchanged(diagnostics)) {
+                return GreenRef<const GreenNode>(this);
             }
 
-            setFlags(initial);
-            setFullWidth(static_cast<NodePos>(text.size()));
+            return GreenCreationAccess::make<GreenTrivia>(kind(), m_text, std::move(diagnostics));
         }
 
         std::string_view text() const { return m_text; }
 
-        // Trivia has no slots
         const GreenNode *slot(int index) const override {
-            assert(false && "trivia cannot have children");
+            assert(false && "trivia is nonternial; it cannot have children");
             (void)index;
             return nullptr;
         }
@@ -292,45 +315,63 @@ namespace vela::parse {
         NodePos trailingTriviaWidth() const override { return 0; }
 
     private:
+        friend struct GreenCreationAccess;
+
+        GreenTrivia(NodeKind kind, std::string_view text, std::vector<Diagnostic *> diagnostics)
+            : GreenNode(kind, std::move(diagnostics)), m_text(text)
+        {
+            setFlags(kind == NodeKind::UnexpectedToken
+                ? NodeFlags::IsNotMissing | NodeFlags::ContainsSkippedText
+                : NodeFlags::IsNotMissing
+            );
+
+            setFullWidth(static_cast<NodePos>(text.size()));
+        }
+
         std::string_view m_text;
     };
 
     class GreenToken final : public GreenNode {
     public:
-        GreenToken(NodeKind kind,
-                   shared::InternedString m_internedText,
-                   GreenRef<const GreenNode> leading = nullptr,
-                   GreenRef<const GreenNode> trailing = nullptr,
-                   std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNode(kind, std::move(diagnostics)), m_internedText(m_internedText),
-              m_leading(std::move(leading)), m_trailing(std::move(trailing))
-        {
-            NodeFlags initial = NodeFlags::IsNotMissing;
-            if (kind == NodeKind::UnexpectedToken) {
-                initial = NodeFlags::ContainsSkippedText;
-            } else if (kind == NodeKind::MissingToken) {
-                initial = NodeFlags::None;
+        static GreenRef<const GreenToken> create(NodeKind kind,
+                                                 shared::InternedString text,
+                                                 GreenRef<const GreenNode> leading = nullptr,
+                                                 GreenRef<const GreenNode> trailing = nullptr,
+                                                 std::vector<Diagnostic *> diagnostics = {}) {
+            assert(kind != NodeKind::UnexpectedToken);
+            return GreenCreationAccess::make<GreenToken>(
+                kind, NodeFlags::IsNotMissing, text,
+                std::move(leading), std::move(trailing),
+                std::move(diagnostics)
+            );
+        }
+
+        static GreenRef<const GreenToken> createMissing(NodeKind expectedKind) {
+            return GreenCreationAccess::make<GreenToken>(
+                expectedKind, NodeFlags::None, shared::InternedString{},
+                nullptr, nullptr, std::vector<Diagnostic *>{}
+            );
+        }
+
+        GreenRef<const GreenNode> withDiagnostics(std::vector<Diagnostic *> diagnostics) const override {
+            if (canElideCreationWithDiagnosticsUnchanged(diagnostics)) {
+                return GreenRef<const GreenNode>(this);
             }
 
-            setFlags(initial);
-            setFullWidth(static_cast<NodePos>(m_internedText.size));
-
-            if (m_leading != nullptr) {
-                adjustFlagsAndWidth(m_leading.get());
-            }
-
-            if (m_trailing != nullptr) {
-                adjustFlagsAndWidth(m_trailing.get());
-            }
+            return GreenCreationAccess::make<GreenToken>(
+                kind(),
+                isMissing() ? NodeFlags::None : NodeFlags::IsNotMissing,
+                m_internedText, m_leading, m_trailing,
+                std::move(diagnostics)
+            );
         }
 
         shared::InternedString internedText() const { return m_internedText; }
         const GreenNode *leading() const { return m_leading.get(); }
         const GreenNode *trailing() const { return m_trailing.get(); }
 
-        // Tokens are terminal, thus they cannot have children
         const GreenNode *slot(int index) const override {
-            assert(false && "tokens cannot have children");
+            assert(false && "tokens are nonterminal; it cannot have children");
             (void)index;
             return nullptr;
         }
@@ -348,6 +389,26 @@ namespace vela::parse {
         }
 
     private:
+        friend struct GreenCreationAccess;
+
+        GreenToken(NodeKind kind, NodeFlags flags, shared::InternedString internedText,
+                   GreenRef<const GreenNode> leading, GreenRef<const GreenNode> trailing,
+                   std::vector<Diagnostic *> diagnostics)
+            : GreenNode(kind, std::move(diagnostics)), m_internedText(internedText),
+              m_leading(std::move(leading)), m_trailing(std::move(trailing))
+        {
+            setFlags(flags);
+            setFullWidth(static_cast<NodePos>(m_internedText.size));
+
+            if (m_leading != nullptr) {
+                adjustFlagsAndWidth(m_leading.get());
+            }
+
+            if (m_trailing != nullptr) {
+                adjustFlagsAndWidth(m_trailing.get());
+            }
+        }
+
         shared::InternedString m_internedText;
         GreenRef<const GreenNode> m_leading;
         GreenRef<const GreenNode> m_trailing;
@@ -356,6 +417,14 @@ namespace vela::parse {
     template <typename Derived, int N>
     class GreenNodeN : public GreenNode {
     public:
+        GreenRef<const GreenNode> withDiagnostics(std::vector<Diagnostic *> diagnostics) const override {
+            if (canElideCreationWithDiagnosticsUnchanged(diagnostics)) {
+                return GreenRef<const GreenNode>(this);
+            }
+
+            return GreenCreationAccess::make<Derived>(std::array<GreenRef<const GreenNode>, N>(m_slots), std::move(diagnostics));
+        }
+
         const GreenNode *slot(int index) const override {
             if (VELA_UNLIKELY(index < 0 || index >= N)) {
                 return nullptr;
@@ -374,7 +443,7 @@ namespace vela::parse {
         }
 
     protected:
-        explicit GreenNodeN(std::array<GreenRef<const GreenNode>, N> &&slots, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
+        explicit GreenNodeN(std::array<GreenRef<const GreenNode>, N> &&slots, std::vector<Diagnostic *> diagnostics = {})
             : GreenNode(GreenKindOf<Derived>::value, std::move(diagnostics)), m_slots(std::move(slots))
         {
             static_assert(std::derived_from<Derived, GreenNodeN>, "CRTP-derived-type must be valid");
@@ -388,21 +457,23 @@ namespace vela::parse {
         }
 
     private:
+        friend struct GreenCreationAccess;
+
         std::array<GreenRef<const GreenNode>, N> m_slots;
     };
 
     class GreenNodeList : public GreenNode {
     public:
-        GreenNodeList(NodeKind kind, std::vector<GreenRef<const GreenNode>> slots, std::vector<Diagnostic *> diagnostics = emptyDiagnosticsBuf)
-            : GreenNode(kind, std::move(diagnostics)), m_slots(std::move(slots))
-        {
-            setSlotCount(static_cast<int>(m_slots.size()));
-            for (const GreenRef<const GreenNode> &ref : m_slots) {
-                if (ref != nullptr) {
-                    adjustFlagsAndWidth(ref.get());
-                }
+        static GreenRef<const GreenNodeList> create(NodeKind kind, std::vector<GreenRef<const GreenNode>> slots) {
+            return GreenCreationAccess::make<GreenNodeList>(kind, std::move(slots));
+        }
+
+        GreenRef<const GreenNode> withDiagnostics(std::vector<Diagnostic *> diagnostics) const override {
+            if (canElideCreationWithDiagnosticsUnchanged(diagnostics)) {
+                return GreenRef<const GreenNode>(this);
             }
 
+            return GreenCreationAccess::make<GreenNodeList>(kind(), m_slots, std::move(diagnostics));
         }
 
         const GreenNode *slot(int index) const override {
@@ -423,9 +494,24 @@ namespace vela::parse {
         }
 
     protected:
-        int slotCountSlow() const override { return static_cast<int>(m_slots.size()); }
+        int slotCountSlow() const override {
+            return static_cast<int>(m_slots.size());
+        }
 
     private:
+        friend struct GreenCreationAccess;
+
+        GreenNodeList(NodeKind kind, std::vector<GreenRef<const GreenNode>> slots, std::vector<Diagnostic *> diagnostics = {})
+            : GreenNode(kind, std::move(diagnostics)), m_slots(std::move(slots))
+        {
+            setSlotCount(static_cast<int>(m_slots.size()));
+            for (const GreenRef<const GreenNode> &ref : m_slots) {
+                if (ref != nullptr) {
+                    adjustFlagsAndWidth(ref.get());
+                }
+            }
+        }
+
         std::vector<GreenRef<const GreenNode>> m_slots;
     };
 } // namespace vela::parse
