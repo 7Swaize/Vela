@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "green_node.h"
-#include "shared/intrusive_ptr.h"
 
 namespace vela::parse {
     // A lossy cache (i.e. no probing or other special collision-handling mechanisms). When we have a collision
@@ -31,7 +30,7 @@ namespace vela::parse {
         template <typename T, typename... Children>
             requires (std::convertible_to<Children, GreenRef<const GreenNode>> && ...) &&
                 std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T> &&
-                GreenRefMakeableWith<T, std::array<GreenRef<const GreenNode>, sizeof...(Children)>>
+                GreenNodeSupportsFactory<T, std::array<GreenRef<const GreenNode>, sizeof...(Children)>>
         GreenRef<const T> make(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
             const auto build = [&] -> GreenRef<const T> {

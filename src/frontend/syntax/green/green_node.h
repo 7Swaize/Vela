@@ -61,15 +61,12 @@ namespace vela::parse {
         static GreenRef<const T> make(Args &&...args) {
             return GreenRef<const T>(new T(std::forward<Args>(args)...));
         }
-
-        template <typename T, typename... Args>
-        static constexpr bool can_make = requires(Args &&...args) {
-            { T::make(std::forward<Args>(args)...) } -> std::same_as<GreenRef<const T>>;
-        };
     };
 
     template <typename T, typename... Args>
-    concept GreenRefMakeableWith = GreenCreationAccess::can_make<T, Args...>;
+    concept GreenNodeSupportsFactory = requires(Args &&...args) {
+        { T::create(std::forward<Args>(args)...) } -> std::same_as<GreenRef<const T>>;
+    };
 
     class GreenNode {
     public:
@@ -437,7 +434,7 @@ namespace vela::parse {
         }
 
         void unlinkChildrenForRefCountedCollection(std::vector<const GreenNode *> &worklist) override final {
-            for (GreenRef<const GreenNode>& ref : m_slots) {
+            for (GreenRef<const GreenNode> &ref : m_slots) {
                 childUnlinkHelperForRefCountedCollection(ref, worklist);
             }
         }
@@ -449,7 +446,7 @@ namespace vela::parse {
             static_assert(std::derived_from<Derived, GreenNodeN>, "CRTP-derived-type must be valid");
 
             setSlotCount(N);
-            for (const GreenRef<const GreenNode>& ref : m_slots) {
+            for (const GreenRef<const GreenNode > &ref : m_slots) {
                 if (ref != nullptr) {
                     adjustFlagsAndWidth(ref.get());
                 }
