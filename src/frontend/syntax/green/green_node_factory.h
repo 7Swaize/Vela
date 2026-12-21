@@ -64,6 +64,7 @@ namespace vela::parse {
                 return build();
             }
 
+            // Stack alloc of max 3 pointers should be negligible.
             std::array<const GreenNode *, kMaxChildrenForCacheEligibility> buffer{};
             for (std::size_t i = 0; i < children.size(); ++i) {
                 buffer[i] = children[i].get();

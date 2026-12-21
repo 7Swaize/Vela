@@ -232,7 +232,7 @@ namespace vela::parse {
             return std::move(pieces.front());
         }
 
-        return m_nodeFactory.makeList(NodeKind::ListSyntax, std::move(pieces));
+        return m_nodeFactory.makeList(NodeKind::ListSyntax, pieces);
     }
 
     template <typename F>

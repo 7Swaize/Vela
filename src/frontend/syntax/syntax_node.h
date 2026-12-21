@@ -262,8 +262,8 @@ namespace vela::parse {
             using pointer = void;
 
             Iterator_() noexcept = default;
-            explicit Iterator_(const SeparatedListSyntax *m_node, int index) noexcept
-                : m_node(m_node), m_index(index) { }
+            explicit Iterator_(const SeparatedListSyntax *node, int index) noexcept
+                : m_node(node), m_index(index) { }
 
             reference operator*() const { return static_cast<reference>(*m_node->child(m_index)); }
 
