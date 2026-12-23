@@ -97,7 +97,12 @@ namespace vela::parse {
         m_raw = m_underlyingLexer.lexSubset(pos, end);
 
         m_rawAbsoluteStarts.clear();
-        m_rawAbsoluteStarts.reserve(m_raw.size());
+        if (const std::size_t n = m_raw.size(); n > m_rawAbsoluteStarts.capacity()) {
+            // With this, we maintain both the upfront sizing and geometric growth. 'reserve(n)' alone
+            // allocates exactly n, so a high-water mark that increasing by a token or two
+            // would cost a new allocation every time.
+            m_rawAbsoluteStarts.reserve(std::max(n, m_rawAbsoluteStarts.capacity() * 2));
+        }
 
         NodePos currPos = pos;
         for (const lex::Token &tok: m_raw) {
@@ -241,7 +246,7 @@ namespace vela::parse {
         NodePos pos = from;
 
         while (pos < to) {
-            assert(rawIndex < m_entries.size());
+            assert(rawIndex < m_raw.size());
             const NodePos rawEnd = m_rawAbsoluteStarts[rawIndex] + m_raw[rawIndex].width;
 
             if (pos >= rawEnd) {
