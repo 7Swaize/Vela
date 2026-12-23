@@ -82,6 +82,7 @@ target_sources(vela_shared INTERFACE
     BASE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/src
     FILES
         src/shared/allocators.h
+        src/shared/container_pool.h
         src/shared/helpers.h
         src/shared/intrusive_ptr.h
         src/shared/preprocessor.h
