@@ -136,6 +136,7 @@ namespace vela::parse {
     X(LeftFoldExpressionSyntax)                \
     X(RightFoldExpressionSyntax)               \
     X(OperatorReferenceExpressionSyntax)       \
+    X(OperatorNameSyntax)                      \
     X(ComptimeMatchExpressionSyntax)           \
     X(ComptimeIfStatementSyntax)               \
     X(ComptimeForStatementSyntax)              \

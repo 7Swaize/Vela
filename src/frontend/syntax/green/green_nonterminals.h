@@ -182,13 +182,13 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenFieldDeclarationSyntax, 3)
 	};
 
-    // 'static'? 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+	// 'static'? 'fn' returnType funcName templateParams? '(' parameters? ')' constraintClause? block
 	class GreenMethodDeclarationSyntax final : public GreenNodeN<GreenMethodDeclarationSyntax, 10> {
 	public:
 		static GreenRef<const GreenMethodDeclarationSyntax> create(GreenRef<const GreenToken> kwStatic,
 		                                                           GreenRef<const GreenToken> kwFn,
 		                                                           GreenRef<const GreenNode> ret,
-		                                                           GreenRef<const GreenToken> identifier,
+		                                                           GreenRef<const GreenNode> name,
 		                                                           GreenRef<const GreenNode> templateParams,
 		                                                           GreenRef<const GreenToken> lparen,
 		                                                           GreenRef<const GreenNodeList> parameters,
@@ -198,8 +198,8 @@ namespace vela::parse {
 		                                                           std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenMethodDeclarationSyntax>(
 				std::array<GreenRef<const GreenNode>, 10>{
-					std::move(kwStatic), std::move(kwFn), std::move(ret), std::move(identifier), std::move(templateParams),
-				    std::move(lparen), std::move(parameters), std::move(rparen), std::move(constraint), std::move(block)
+					std::move(kwStatic), std::move(kwFn), std::move(ret), std::move(name), std::move(templateParams),
+                    std::move(lparen), std::move(parameters), std::move(rparen), std::move(constraint), std::move(block)
 				},
 				std::move(diagnostics)
 			);
@@ -208,7 +208,7 @@ namespace vela::parse {
 	    const GreenToken *kwStatic() const { return static_cast<const GreenToken *>(slot(0)); }
 	    const GreenToken *kwFn() const { return static_cast<const GreenToken *>(slot(1)); }
 	    const GreenNode *ret() const { return slot(2); }
-	    const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(3)); }
+	    const GreenNode *name() const { return slot(3); }
 	    const GreenNode *templateParams() const { return slot(4); }
 	    const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(5)); }
 	    const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(6)); }
@@ -1227,6 +1227,30 @@ namespace vela::parse {
 	private:
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenOperatorReferenceExpressionSyntax, 3)
 	};
+
+    // 'operator' overloadableOp
+    // closeToken is set for '[]', '[]=' and '()'. assign is set only for '[]='.
+    class GreenOperatorNameSyntax final : public GreenNodeN<GreenOperatorNameSyntax, 4> {
+    public:
+        static GreenRef<const GreenOperatorNameSyntax> create(GreenRef<const GreenToken> kwOperator,
+                                                              GreenRef<const GreenToken> op,
+                                                              GreenRef<const GreenToken> closeToken,
+                                                              GreenRef<const GreenToken> assign,
+                                                              std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenOperatorNameSyntax>(
+                std::array<GreenRef<const GreenNode>, 4>{ std::move(kwOperator), std::move(op), std::move(closeToken), std::move(assign) },
+                std::move(diagnostics)
+            );
+        }
+
+        const GreenToken *kwOperator() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenToken *op() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenToken *closeToken() const { return static_cast<const GreenToken *>(slot(2)); }
+        const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(3)); }
+
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenOperatorNameSyntax, 4)
+    };
 
 	// logic_or? '..' logic_or?
 	class GreenRangeExpressionSyntax final : public GreenNodeN<GreenRangeExpressionSyntax, 3> {

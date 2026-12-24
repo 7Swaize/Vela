@@ -14,7 +14,10 @@ declaration    := structDecl | classDecl | funcDecl | varDecl
 
 structDecl     := "struct" IDENTIFIER templateHead? constraintClause? "{" member* "}" ;
 classDecl      := "class" IDENTIFIER templateHead? constraintClause? "{" member* "}" ;
-funcDecl       := "fn" returnType IDENTIFIER templateParams? "(" parameters? ")" constraintClause? block ;
+funcDecl       := "fn" returnType funcName templateParams? "(" parameters? ")" constraintClause? block ;
+funcName       := IDENTIFIER | operatorName ;
+operatorName   := "operator" overloadableOp ;
+overloadableOp := binaryOp | "!" | "~" | "[" "]" "="? | "(" ")" ;
 varDecl        := type IDENTIFIER ( "=" expression )? ";" ;
 
 member         := field | funcDecl | ctorDecl | staticMember ;
@@ -211,7 +214,7 @@ DIGIT          := "0" ... "9";
 KEYWORD        := "struct" | "class" | "fn" | "if" | "else"
                  | "for" | "while" | "return" | "true" | "false"
                  | "null" | "this" | "new" 
-                 | "void" | "static"
+                 | "void" | "static" | "operator"
                  | "comptime" | "concept" | "where" | "in" | "match"
                  | "using" | "namespace"
                  | primitiveType ;

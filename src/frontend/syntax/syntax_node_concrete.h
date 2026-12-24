@@ -399,7 +399,7 @@ namespace vela::parse {
         const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(6); }
     };
 
-    // 'static'? 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+    // 'static'? 'fn' returnType funcName templateParams? '(' parameters? ')' constraintClause? block
     class MethodDeclarationSyntax final : public MemberDeclarationSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(MethodDeclarationSyntax, MemberDeclarationSyntax);
@@ -407,7 +407,7 @@ namespace vela::parse {
         const SyntaxToken *kwStatic() const { return getOptionalNode<SyntaxToken>(0); }
         const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(1); }
         const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(2); }
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(3); }
+        const SyntaxNode *name() const { return getRequiredNode<SyntaxNode>(3); }
         const TemplateParameterListSyntax *templateParameters() const {
             return getOptionalNode<TemplateParameterListSyntax>(4);
         }
@@ -550,6 +550,20 @@ namespace vela::parse {
         const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(0); }
         const SyntaxToken *op() const { return getRequiredNode<SyntaxToken>(1); }
         const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(2); }
+    };
+
+    // 'operator' overloadableOp
+    // closeToken is set for '[]', '[]=' and '()'. assign is set only for '[]='.
+    class OperatorNameSyntax final : public SyntaxNode {
+    public:
+        VELA_SYNTAX_NODE_CTOR(OperatorNameSyntax, SyntaxNode);
+
+        const SyntaxToken *kwOperator() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *op() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *closeToken() const { return getOptionalNode<SyntaxToken>(2); }
+        const SyntaxToken *assign() const { return getOptionalNode<SyntaxToken>(3); }
+
+        bool isIndexSet() const { return assign() != nullptr; }
     };
 
     // logic_or? '..' logic_or? — only valid inside '[...]' and as a comptime-for source
