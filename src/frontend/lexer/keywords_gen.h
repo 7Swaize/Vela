@@ -1,6 +1,6 @@
 /* C++ code produced by gperf version 3.0.1 */
 /* Command-line: 'C:\\Program Files (x86)\\GnuWin32\\bin\\gperf.exe' '.\\gperf\\vela_keywords.gperf'  */
-/* Computed positions: -k'1,4' */
+/* Computed positions: -k'3,$' */
 
 #if !((' ' == 32) && ('!' == 33) && ('"' == 34) && ('#' == 35) \
       && ('%' == 37) && ('&' == 38) && ('\'' == 39) && ('(' == 40) \
@@ -54,7 +54,7 @@ namespace vela::lex {
 
 #line 34 ".\gperf\vela_keywords.gperf"
 struct PerfectKeywordHashTableEntry { const char* name; TokenKind kind; };
-/* maximum key range = 34, duplicates = 0 */
+/* maximum key range = 35, duplicates = 0 */
 
 class VelaKeywords
 {
@@ -69,47 +69,44 @@ VelaKeywords::hash (register const char *str, register unsigned int len)
 {
   static const unsigned char asso_values[] =
     {
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 25, 25, 10,
-      15,  5,  5, 36, 36,  0, 36, 36,  5, 15,
-      10, 10,  0, 36,  5,  0,  0,  5, 10, 15,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
-      36, 36, 36, 36, 36, 36
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 30, 37,  0,
+      20,  5, 10, 15,  0, 10, 37, 37,  0, 15,
+       0, 20, 37, 37,  5,  0,  0, 10, 37, 10,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37, 37, 37, 37, 37,
+      37, 37, 37, 37, 37, 37
     };
   register int hval = len;
 
   switch (hval)
     {
       default:
-        hval += asso_values[(unsigned char)str[3]];
+        hval += asso_values[(unsigned char)str[2]];
       /*FALLTHROUGH*/
-      case 3:
       case 2:
-      case 1:
-        hval += asso_values[(unsigned char)str[0]];
         break;
     }
-  return hval;
+  return hval + asso_values[(unsigned char)str[len - 1]];
 }
 
 const struct PerfectKeywordHashTableEntry *
@@ -117,77 +114,79 @@ VelaKeywords::lookup (register const char *str, register unsigned int len)
 {
   enum
     {
-      TOTAL_KEYWORDS = 24,
+      TOTAL_KEYWORDS = 26,
       MIN_WORD_LENGTH = 2,
       MAX_WORD_LENGTH = 9,
       MIN_HASH_VALUE = 2,
-      MAX_HASH_VALUE = 35
+      MAX_HASH_VALUE = 36
     };
 
   static const unsigned char lengthtable[] =
     {
-       0,  0,  2,  3,  4,  0,  6,  2,  3,  4,  5,  6,  0,  3,
-       4,  5,  6,  0,  8,  4,  5,  0,  0,  8,  9,  5,  0,  7,
-       0,  4,  5,  0,  0,  0,  4,  5
+       0,  0,  2,  3,  4,  5,  6,  7,  0,  4,  5,  6,  2,  3,
+       4,  5,  0,  0,  8,  4,  5,  0,  0,  3,  4,  5,  6,  0,
+       8,  9,  5,  0,  0,  0,  4,  5,  6
     };
   static const struct PerfectKeywordHashTableEntry wordlist[] =
     {
       {""}, {""},
-#line 46 ".\gperf\vela_keywords.gperf"
-      {"if", TokenKind::KwIf},
-#line 57 ".\gperf\vela_keywords.gperf"
-      {"int", TokenKind::KwInt},
-#line 54 ".\gperf\vela_keywords.gperf"
-      {"this", TokenKind::KwThis},
-      {""},
-#line 60 ".\gperf\vela_keywords.gperf"
-      {"string", TokenKind::KwString},
-#line 45 ".\gperf\vela_keywords.gperf"
-      {"fn", TokenKind::KwFn},
-#line 48 ".\gperf\vela_keywords.gperf"
-      {"for", TokenKind::KwFor},
-#line 51 ".\gperf\vela_keywords.gperf"
-      {"true", TokenKind::KwTrue},
-#line 52 ".\gperf\vela_keywords.gperf"
-      {"false", TokenKind::KwFalse},
-#line 43 ".\gperf\vela_keywords.gperf"
-      {"struct", TokenKind::KwStruct},
-      {""},
-#line 55 ".\gperf\vela_keywords.gperf"
-      {"new", TokenKind::KwNew},
 #line 47 ".\gperf\vela_keywords.gperf"
-      {"else", TokenKind::KwElse},
-#line 44 ".\gperf\vela_keywords.gperf"
-      {"class", TokenKind::KwClass},
-#line 50 ".\gperf\vela_keywords.gperf"
-      {"return", TokenKind::KwReturn},
-      {""},
-#line 37 ".\gperf\vela_keywords.gperf"
-      {"comptime", TokenKind::KwComptime},
-#line 53 ".\gperf\vela_keywords.gperf"
+      {"fn", TokenKind::KwFn},
+#line 59 ".\gperf\vela_keywords.gperf"
+      {"int", TokenKind::KwInt},
+#line 55 ".\gperf\vela_keywords.gperf"
       {"null", TokenKind::KwNull},
-#line 41 ".\gperf\vela_keywords.gperf"
-      {"using", TokenKind::KwUsing},
-      {""}, {""},
-#line 40 ".\gperf\vela_keywords.gperf"
-      {"operator", TokenKind::KwOperator},
-#line 42 ".\gperf\vela_keywords.gperf"
-      {"namespace", TokenKind::KwNamespace},
-#line 49 ".\gperf\vela_keywords.gperf"
-      {"while", TokenKind::KwWhile},
-      {""},
+#line 39 ".\gperf\vela_keywords.gperf"
+      {"match", TokenKind::KwMatch},
+#line 52 ".\gperf\vela_keywords.gperf"
+      {"return", TokenKind::KwReturn},
 #line 38 ".\gperf\vela_keywords.gperf"
       {"concept", TokenKind::KwConcept},
       {""},
+#line 49 ".\gperf\vela_keywords.gperf"
+      {"else", TokenKind::KwElse},
+#line 54 ".\gperf\vela_keywords.gperf"
+      {"false", TokenKind::KwFalse},
+#line 45 ".\gperf\vela_keywords.gperf"
+      {"struct", TokenKind::KwStruct},
+#line 48 ".\gperf\vela_keywords.gperf"
+      {"if", TokenKind::KwIf},
+#line 50 ".\gperf\vela_keywords.gperf"
+      {"for", TokenKind::KwFor},
 #line 56 ".\gperf\vela_keywords.gperf"
-      {"void", TokenKind::KwVoid},
-#line 39 ".\gperf\vela_keywords.gperf"
-      {"match", TokenKind::KwMatch},
-      {""}, {""}, {""},
-#line 59 ".\gperf\vela_keywords.gperf"
+      {"this", TokenKind::KwThis},
+#line 41 ".\gperf\vela_keywords.gperf"
+      {"where", TokenKind::KwWhere},
+      {""}, {""},
+#line 40 ".\gperf\vela_keywords.gperf"
+      {"operator", TokenKind::KwOperator},
+#line 53 ".\gperf\vela_keywords.gperf"
+      {"true", TokenKind::KwTrue},
+#line 51 ".\gperf\vela_keywords.gperf"
+      {"while", TokenKind::KwWhile},
+      {""}, {""},
+#line 57 ".\gperf\vela_keywords.gperf"
+      {"new", TokenKind::KwNew},
+#line 61 ".\gperf\vela_keywords.gperf"
       {"bool", TokenKind::KwBool},
+#line 60 ".\gperf\vela_keywords.gperf"
+      {"float", TokenKind::KwFloat},
+#line 62 ".\gperf\vela_keywords.gperf"
+      {"string", TokenKind::KwString},
+      {""},
+#line 37 ".\gperf\vela_keywords.gperf"
+      {"comptime", TokenKind::KwComptime},
+#line 44 ".\gperf\vela_keywords.gperf"
+      {"namespace", TokenKind::KwNamespace},
+#line 43 ".\gperf\vela_keywords.gperf"
+      {"using", TokenKind::KwUsing},
+      {""}, {""}, {""},
 #line 58 ".\gperf\vela_keywords.gperf"
-      {"float", TokenKind::KwFloat}
+      {"void", TokenKind::KwVoid},
+#line 46 ".\gperf\vela_keywords.gperf"
+      {"class", TokenKind::KwClass},
+#line 42 ".\gperf\vela_keywords.gperf"
+      {"static", TokenKind::KwStatic}
     };
 
   if (len <= MAX_WORD_LENGTH && len >= MIN_WORD_LENGTH)
@@ -205,7 +204,7 @@ VelaKeywords::lookup (register const char *str, register unsigned int len)
     }
   return 0;
 }
-#line 61 ".\gperf\vela_keywords.gperf"
+#line 63 ".\gperf\vela_keywords.gperf"
 
 
 }

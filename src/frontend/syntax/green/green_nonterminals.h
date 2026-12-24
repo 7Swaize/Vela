@@ -74,7 +74,7 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenNamespaceDeclarationSyntax, 3)
 	};
 
-	// ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
+	// ('class' | 'struct') IDENTIFIER templateHead? constraintClause? '{' member* '}'
 	class GreenClassDeclarationSyntax final : public GreenNodeN<GreenClassDeclarationSyntax, 5> {
 	public:
 		static GreenRef<const GreenClassDeclarationSyntax> create(GreenRef<const GreenToken> kw,
@@ -101,7 +101,7 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenClassDeclarationSyntax, 5)
 	};
 
-	// ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
+	// ('class' | 'struct') IDENTIFIER templateHead? constraintClause? '{' member* '}'
 	class GreenStructDeclarationSyntax final : public GreenNodeN<GreenStructDeclarationSyntax, 5> {
 	public:
 		static GreenRef<const GreenStructDeclarationSyntax> create(GreenRef<const GreenToken> kw,
@@ -128,28 +128,65 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenStructDeclarationSyntax, 5)
 	};
 
-	class GreenFieldDeclarationSyntax final : public GreenNodeN<GreenFieldDeclarationSyntax, 2> {
+    // IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+    class GreenConstructorDeclarationSyntax final : public GreenNodeN<GreenConstructorDeclarationSyntax, 7> {
+    public:
+        static GreenRef<const GreenConstructorDeclarationSyntax> create(GreenRef<const GreenToken> identifier,
+                                                                        GreenRef<const GreenNode> templateParams,
+                                                                        GreenRef<const GreenToken> lparen,
+                                                                        GreenRef<const GreenNodeList> parameters,
+                                                                        GreenRef<const GreenToken> rparen,
+                                                                        GreenRef<const GreenNode> constraint,
+                                                                        GreenRef<const GreenNode> block,
+                                                                        std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenConstructorDeclarationSyntax>(
+                std::array<GreenRef<const GreenNode>, 7>{
+                    std::move(identifier), std::move(templateParams), std::move(lparen), std::move(parameters),
+                    std::move(rparen), std::move(constraint), std::move(block)
+                },
+                std::move(diagnostics)
+            );
+        }
+
+        const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *templateParams() const { return slot(1); }
+        const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(2)); }
+        const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(3)); }
+        const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(4)); }
+        const GreenNode *constraints() const { return slot(5); }
+        const GreenNode *block() const { return slot(6); }
+
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenConstructorDeclarationSyntax, 7)
+    };
+
+    // type IDENTIFIER ';'
+    // 'static' type IDENTIFIER ( '=' expression )? ';'
+	class GreenFieldDeclarationSyntax final : public GreenNodeN<GreenFieldDeclarationSyntax, 3> {
 	public:
-		static GreenRef<const GreenFieldDeclarationSyntax> create(GreenRef<const GreenNode> declaration,
+		static GreenRef<const GreenFieldDeclarationSyntax> create(GreenRef<const GreenToken> kwStatic,
+		                                                          GreenRef<const GreenNode> declaration,
 		                                                          GreenRef<const GreenToken> semicolon,
 		                                                          std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenFieldDeclarationSyntax>(
-				std::array<GreenRef<const GreenNode>, 2>{ std::move(declaration), std::move(semicolon) },
+				std::array<GreenRef<const GreenNode>, 3>{ std::move(kwStatic), std::move(declaration), std::move(semicolon) },
 				std::move(diagnostics)
 			);
 		}
 
-		const GreenNode *declaration() const { return slot(0); }
-		const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(1)); }
+	    const GreenToken *kwStatic() const { return static_cast<const GreenToken *>(slot(0)); }
+		const GreenNode *declaration() const { return slot(1); }
+		const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(2)); }
 
 	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenFieldDeclarationSyntax, 2)
+		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenFieldDeclarationSyntax, 3)
 	};
 
-	// 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' whereClause? block
-	class GreenMethodDeclarationSyntax final : public GreenNodeN<GreenMethodDeclarationSyntax, 9> {
+    // 'static'? 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+	class GreenMethodDeclarationSyntax final : public GreenNodeN<GreenMethodDeclarationSyntax, 10> {
 	public:
-		static GreenRef<const GreenMethodDeclarationSyntax> create(GreenRef<const GreenToken> kw,
+		static GreenRef<const GreenMethodDeclarationSyntax> create(GreenRef<const GreenToken> kwStatic,
+		                                                           GreenRef<const GreenToken> kwFn,
 		                                                           GreenRef<const GreenNode> ret,
 		                                                           GreenRef<const GreenToken> identifier,
 		                                                           GreenRef<const GreenNode> templateParams,
@@ -160,44 +197,48 @@ namespace vela::parse {
 		                                                           GreenRef<const GreenNode> block,
 		                                                           std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenMethodDeclarationSyntax>(
-				std::array<GreenRef<const GreenNode>, 9>{
-					std::move(kw), std::move(ret), std::move(identifier), std::move(templateParams), std::move(lparen), std::move(parameters),
-					std::move(rparen), std::move(constraint), std::move(block)
+				std::array<GreenRef<const GreenNode>, 10>{
+					std::move(kwStatic), std::move(kwFn), std::move(ret), std::move(identifier), std::move(templateParams),
+				    std::move(lparen), std::move(parameters), std::move(rparen), std::move(constraint), std::move(block)
 				},
 				std::move(diagnostics)
 			);
 		}
 
-		const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
-		const GreenNode *ret() const { return slot(1); }
-		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(2)); }
-		const GreenNode *templateParams() const { return slot(3); }
-		const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(4)); }
-		const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(5)); }
-		const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(6)); }
-		const GreenNode *constraints() const { return slot(7); }
-		const GreenNode *block() const { return slot(8); }
+	    const GreenToken *kwStatic() const { return static_cast<const GreenToken *>(slot(0)); }
+	    const GreenToken *kwFn() const { return static_cast<const GreenToken *>(slot(1)); }
+	    const GreenNode *ret() const { return slot(2); }
+	    const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(3)); }
+	    const GreenNode *templateParams() const { return slot(4); }
+	    const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(5)); }
+	    const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(6)); }
+	    const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(7)); }
+	    const GreenNode *constraints() const { return slot(8); }
+	    const GreenNode *block() const { return slot(9); }
 
 	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenMethodDeclarationSyntax, 9)
+		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenMethodDeclarationSyntax, 10)
 	};
 
-	class GreenParameterSyntax final : public GreenNodeN<GreenParameterSyntax, 2> {
+    // type "..."? IDENTIFIER ;
+	class GreenParameterSyntax final : public GreenNodeN<GreenParameterSyntax, 3> {
 	public:
 		static GreenRef<const GreenParameterSyntax> create(GreenRef<const GreenNode> type,
+		                                                   GreenRef<const GreenToken> ellipsis,
 		                                                   GreenRef<const GreenToken> identifier,
 		                                                   std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenParameterSyntax>(
-				std::array<GreenRef<const GreenNode>, 2>{ std::move(type), std::move(identifier) },
+				std::array<GreenRef<const GreenNode>, 3>{ std::move(type), std::move(ellipsis), std::move(identifier) },
 				std::move(diagnostics)
 			);
 		}
 
 		const GreenNode *type() const { return slot(0); }
-		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
+	    const GreenToken *ellipsis() const { return static_cast<const GreenToken *>(slot(1)); }
+		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(2)); }
 
 	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenParameterSyntax, 2)
+		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenParameterSyntax, 3)
 	};
 
 	class GreenVariableDeclarationSyntax final : public GreenNodeN<GreenVariableDeclarationSyntax, 4> {
@@ -276,7 +317,7 @@ namespace vela::parse {
 
 	class GreenArrayTypeSyntax final : public GreenNodeN<GreenArrayTypeSyntax, 3> {
 	public:
-		static GreenRef<const GreenArrayTypeSyntax> create(GreenRef<const GreenToken> type,
+		static GreenRef<const GreenArrayTypeSyntax> create(GreenRef<const GreenNode> type,
 		                                                   GreenRef<const GreenToken> lbracket,
 		                                                   GreenRef<const GreenToken> rbracket,
 		                                                   std::vector<Diagnostic *> diagnostics = {}) {
@@ -286,7 +327,7 @@ namespace vela::parse {
 			);
 		}
 
-		const GreenToken *elementType() const { return static_cast<const GreenToken *>(slot(0)); }
+		const GreenNode *elementType() const { return slot(0); }
 		const GreenToken *lbracket() const { return static_cast<const GreenToken *>(slot(1)); }
 		const GreenToken *rbracket() const { return static_cast<const GreenToken *>(slot(2)); }
 
@@ -294,27 +335,26 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenArrayTypeSyntax, 3)
 	};
 
-	class GreenBlockSyntax final : public GreenNodeN<GreenBlockSyntax, 4> {
-	public:
-		static GreenRef<const GreenBlockSyntax> create(GreenRef<const GreenToken> lbrace,
-		                                               GreenRef<const GreenNodeList> statements,
-		                                               GreenRef<const GreenNodeList> declarations,
-		                                               GreenRef<const GreenToken> rbrace,
-		                                               std::vector<Diagnostic *> diagnostics = {}) {
-			return GreenCreationAccess::make<GreenBlockSyntax>(
-				std::array<GreenRef<const GreenNode>, 4>{ std::move(lbrace), std::move(statements), std::move(declarations), std::move(rbrace) },
-				std::move(diagnostics)
-			);
-		}
+    // '{' ( varDecl | comptimeVarDecl | statement )* '}'
+    class GreenBlockSyntax final : public GreenNodeN<GreenBlockSyntax, 3> {
+    public:
+        static GreenRef<const GreenBlockSyntax> create(GreenRef<const GreenToken> lbrace,
+                                                       GreenRef<const GreenNodeList> statements,
+                                                       GreenRef<const GreenToken> rbrace,
+                                                       std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenBlockSyntax>(
+                std::array<GreenRef<const GreenNode>, 3>{ std::move(lbrace), std::move(statements), std::move(rbrace) },
+                std::move(diagnostics)
+            );
+        }
 
-		const GreenToken *lbrace() const { return static_cast<const GreenToken *>(slot(0)); }
-		const GreenNodeList *statements() const { return static_cast<const GreenNodeList *>(slot(1)); }
-		const GreenNodeList *declarations() const { return static_cast<const GreenNodeList *>(slot(2)); }
-		const GreenToken *rbrace() const { return static_cast<const GreenToken *>(slot(3)); }
+        const GreenToken *lbrace() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNodeList *statements() const { return static_cast<const GreenNodeList *>(slot(1)); }
+        const GreenToken *rbrace() const { return static_cast<const GreenToken *>(slot(2)); }
 
-	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenBlockSyntax, 4)
-	};
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenBlockSyntax, 3)
+    };
 
 	class GreenLocalDeclarationStatementSyntax final : public GreenNodeN<GreenLocalDeclarationStatementSyntax, 2> {
 	public:
@@ -640,29 +680,36 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenElementAccessExpressionSyntax, 4)
 	};
 
-	class GreenObjectCreationExpressionSyntax final : public GreenNodeN<GreenObjectCreationExpressionSyntax, 5> {
-	public:
-		static GreenRef<const GreenObjectCreationExpressionSyntax> create(GreenRef<const GreenToken> kw,
-		                                                                  GreenRef<const GreenNode> type,
-		                                                                  GreenRef<const GreenToken> lparen,
-		                                                                  GreenRef<const GreenNodeList> arguments,
-		                                                                  GreenRef<const GreenToken> rparen,
-		                                                                  std::vector<Diagnostic *> diagnostics = {}) {
-			return GreenCreationAccess::make<GreenObjectCreationExpressionSyntax>(
-				std::array<GreenRef<const GreenNode>, 5>{ std::move(kw), std::move(type), std::move(lparen), std::move(arguments), std::move(rparen) },
-				std::move(diagnostics)
-			);
-		}
+    // scopedName initializer
+    // 'new' scopedName initializer
+    // 'new' scopedName '(' arguments? ')' initializer?
+    class GreenObjectCreationExpressionSyntax final : public GreenNodeN<GreenObjectCreationExpressionSyntax, 6> {
+    public:
+        static GreenRef<const GreenObjectCreationExpressionSyntax> create(GreenRef<const GreenToken> kw,
+                                                                          GreenRef<const GreenNode> type,
+                                                                          GreenRef<const GreenToken> lparen,
+                                                                          GreenRef<const GreenNodeList> arguments,
+                                                                          GreenRef<const GreenToken> rparen,
+                                                                          GreenRef<const GreenNode> initializer,
+                                                                          std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenObjectCreationExpressionSyntax>(
+                std::array<GreenRef<const GreenNode>, 6>{
+                    std::move(kw), std::move(type), std::move(lparen), std::move(arguments), std::move(rparen), std::move(initializer)
+                },
+                std::move(diagnostics)
+            );
+        }
 
-		const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
-		const GreenNode *type() const { return slot(1); }
-		const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(2)); }
-		const GreenNodeList *arguments() const { return static_cast<const GreenNodeList *>(slot(3)); }
-		const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(4)); }
+        const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *type() const { return slot(1); }
+        const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(2)); }
+        const GreenNodeList *arguments() const { return static_cast<const GreenNodeList *>(slot(3)); }
+        const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(4)); }
+        const GreenNode *initializer() const { return slot(5); }
 
-	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenObjectCreationExpressionSyntax, 5)
-	};
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenObjectCreationExpressionSyntax, 6)
+    };
 
 	class GreenInitializerExpressionSyntax final : public GreenNodeN<GreenInitializerExpressionSyntax, 3> {
 	public:
@@ -841,7 +888,7 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenConstraintClauseSyntax, 4)
 	};
 
-	// typeName? '$' IDENTIFIER? templateArgs? — e.g. $T, Number $T, $F<$, int>
+	// scopedName? '$' IDENTIFIER? templateArgs? — e.g. $T, Number $T, $F<$, int>
 	// The identifier is null for an unnamed slot ('$') inside another type variable's argument list.
 	class GreenTypeVariableSyntax final : public GreenNodeN<GreenTypeVariableSyntax, 4> {
 	public:
@@ -909,21 +956,20 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenPackIndexTypeSyntax, 4)
 	};
 
-	// 'concept' IDENTIFIER templateParams ( ':' conceptRef ( ',' conceptRef )* )? ( '=>' expression ';' | requirementBlock )
-	class GreenConceptDeclarationSyntax final : public GreenNodeN<GreenConceptDeclarationSyntax, 7> {
+    // 'concept' IDENTIFIER templateParams '=' expression ';'
+	class GreenConceptDeclarationSyntax final : public GreenNodeN<GreenConceptDeclarationSyntax, 6> {
 	public:
 		static GreenRef<const GreenConceptDeclarationSyntax> create(GreenRef<const GreenToken> kw,
 		                                                            GreenRef<const GreenToken> identifier,
 		                                                            GreenRef<const GreenNode> templateParameters,
-		                                                            GreenRef<const GreenToken> colon,
-		                                                            GreenRef<const GreenNodeList> refinements,
-		                                                            GreenRef<const GreenNode> body,
+		                                                            GreenRef<const GreenToken> assign,
+		                                                            GreenRef<const GreenNode> expression,
 		                                                            GreenRef<const GreenToken> semicolon,
 		                                                            std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenConceptDeclarationSyntax>(
-				std::array<GreenRef<const GreenNode>, 7>{
-					std::move(kw), std::move(identifier), std::move(templateParameters), std::move(colon), std::move(refinements), std::move(body),
-					std::move(semicolon)
+				std::array<GreenRef<const GreenNode>, 6>{
+					std::move(kw), std::move(identifier), std::move(templateParameters), std::move(assign),
+					std::move(expression), std::move(semicolon)
 				},
 				std::move(diagnostics)
 			);
@@ -932,33 +978,41 @@ namespace vela::parse {
 		const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
 		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
 		const GreenNode *templateParameters() const { return slot(2); }
-		const GreenToken *colon() const { return static_cast<const GreenToken *>(slot(3)); }
-		const GreenNodeList *refinements() const { return static_cast<const GreenNodeList *>(slot(4)); }
-		const GreenNode *body() const { return slot(5); }
-		const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(6)); }
+		const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(3)); }
+		const GreenNode *expression() const { return slot(4); }
+		const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(5)); }
 
 	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenConceptDeclarationSyntax, 7)
+		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenConceptDeclarationSyntax, 6)
 	};
 
-	// '=>' expression
-	class GreenArrowExpressionClauseSyntax final : public GreenNodeN<GreenArrowExpressionClauseSyntax, 2> {
-	public:
-		static GreenRef<const GreenArrowExpressionClauseSyntax> create(GreenRef<const GreenToken> arrow,
-		                                                               GreenRef<const GreenNode> expression,
-		                                                               std::vector<Diagnostic *> diagnostics = {}) {
-			return GreenCreationAccess::make<GreenArrowExpressionClauseSyntax>(
-				std::array<GreenRef<const GreenNode>, 2>{ std::move(arrow), std::move(expression) },
-				std::move(diagnostics)
-			);
-		}
+    // 'where' ( '(' parameters? ')' )? requirementBlock
+    class GreenWhereExpressionSyntax final : public GreenNodeN<GreenWhereExpressionSyntax, 5> {
+    public:
+        static GreenRef<const GreenWhereExpressionSyntax> create(GreenRef<const GreenToken> kw,
+                                                                 GreenRef<const GreenToken> lparen,
+                                                                 GreenRef<const GreenNodeList> parameters,
+                                                                 GreenRef<const GreenToken> rparen,
+                                                                 GreenRef<const GreenNode> requirementBlock,
+                                                                 std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenWhereExpressionSyntax>(
+                std::array<GreenRef<const GreenNode>, 5>{
+                    std::move(kw), std::move(lparen), std::move(parameters), std::move(rparen),
+                    std::move(requirementBlock)
+                },
+                std::move(diagnostics)
+            );
+        }
 
-		const GreenToken *arrow() const { return static_cast<const GreenToken *>(slot(0)); }
-		const GreenNode *expression() const { return slot(1); }
+        const GreenToken *kwWhere() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(2)); }
+        const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(3)); }
+        const GreenNode *requirementBlock() const { return slot(4); }
 
-	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenArrowExpressionClauseSyntax, 2)
-	};
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenWhereExpressionSyntax, 5)
+    };
 
 	// '{' requirement* '}'
 	class GreenRequirementBlockSyntax final : public GreenNodeN<GreenRequirementBlockSyntax, 3> {
@@ -981,78 +1035,81 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenRequirementBlockSyntax, 3)
 	};
 
-	// requirementBody ( '->' type )? ';'
-	class GreenRequirementSyntax final : public GreenNodeN<GreenRequirementSyntax, 5> {
-	public:
-		static GreenRef<const GreenRequirementSyntax> create(GreenRef<const GreenToken> colon,
-		                                                     GreenRef<const GreenNode> body,
-		                                                     GreenRef<const GreenToken> arrow,
-		                                                     GreenRef<const GreenNode> resultType,
-		                                                     GreenRef<const GreenToken> semicolon,
-		                                                     std::vector<Diagnostic *> diagnostics = {}) {
-			return GreenCreationAccess::make<GreenRequirementSyntax>(
-				std::array<GreenRef<const GreenNode>, 5>{ std::move(colon), std::move(body), std::move(arrow), std::move(resultType), std::move(semicolon) },
-				std::move(diagnostics)
-			);
-		}
+    // expression ( '->' type )? ';'
+    class GreenExpressionRequirementSyntax final : public GreenNodeN<GreenExpressionRequirementSyntax, 4> {
+    public:
+        static GreenRef<const GreenExpressionRequirementSyntax> create(GreenRef<const GreenNode> expression,
+                                                                       GreenRef<const GreenToken> arrow,
+                                                                       GreenRef<const GreenNode> resultType,
+                                                                       GreenRef<const GreenToken> semicolon,
+                                                                       std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenExpressionRequirementSyntax>(
+                std::array<GreenRef<const GreenNode>, 4>{ std::move(expression), std::move(arrow), std::move(resultType), std::move(semicolon) },
+                std::move(diagnostics)
+            );
+        }
 
-		const GreenToken *colon() const { return static_cast<const GreenToken *>(slot(0)); }
-		const GreenNode *body() const { return slot(1); }
-		const GreenToken *arrow() const { return static_cast<const GreenToken *>(slot(2)); }
-		const GreenNode *resultType() const { return slot(3); }
-		const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(4)); }
+        const GreenNode *expression() const { return slot(0); }
+        const GreenToken *arrow() const { return static_cast<const GreenToken *>(slot(1)); }
+        const GreenNode *resultType() const { return slot(2); }
+        const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(3)); }
 
-	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenRequirementSyntax, 5)
-	};
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenExpressionRequirementSyntax, 4)
+    };
 
-	// '$' IDENTIFIER '.' IDENTIFIER
-	class GreenAssociatedTypeRequirementSyntax final : public GreenNodeN<GreenAssociatedTypeRequirementSyntax, 2> {
+    // '$' scopedName ';'
+	class GreenAssociatedTypeRequirementSyntax final : public GreenNodeN<GreenAssociatedTypeRequirementSyntax, 3> {
 	public:
 		static GreenRef<const GreenAssociatedTypeRequirementSyntax> create(GreenRef<const GreenToken> dollar,
 		                                                                   GreenRef<const GreenNode> name,
+		                                                                   GreenRef<const GreenToken> semicolon,
 		                                                                   std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenAssociatedTypeRequirementSyntax>(
-				std::array<GreenRef<const GreenNode>, 2>{ std::move(dollar), std::move(name) },
+				std::array<GreenRef<const GreenNode>, 3>{ std::move(dollar), std::move(name), std::move(semicolon) },
 				std::move(diagnostics)
 			);
 		}
 
 		const GreenToken *dollar() const { return static_cast<const GreenToken *>(slot(0)); }
 		const GreenNode *name() const { return slot(1); }
+	    const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(2)); }
 
 	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenAssociatedTypeRequirementSyntax, 2)
+		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenAssociatedTypeRequirementSyntax, 3)
 	};
 
-	// 'fn' returnType IDENTIFIER '.' IDENTIFIER '(' typeList? ')'
-	class GreenMemberFunctionRequirementSyntax final : public GreenNodeN<GreenMemberFunctionRequirementSyntax, 6> {
-	public:
-		static GreenRef<const GreenMemberFunctionRequirementSyntax> create(GreenRef<const GreenToken> kwFn,
-		                                                                   GreenRef<const GreenNode> returnType,
-		                                                                   GreenRef<const GreenNode> name,
-		                                                                   GreenRef<const GreenToken> lparen,
-		                                                                   GreenRef<const GreenNodeList> parameterTypes,
-		                                                                   GreenRef<const GreenToken> rparen,
-		                                                                   std::vector<Diagnostic *> diagnostics = {}) {
-			return GreenCreationAccess::make<GreenMemberFunctionRequirementSyntax>(
-				std::array<GreenRef<const GreenNode>, 6>{
-					std::move(kwFn), std::move(returnType), std::move(name), std::move(lparen), std::move(parameterTypes), std::move(rparen)
-				},
-				std::move(diagnostics)
-			);
-		}
+    // 'fn' returnType scopedName '(' typeList? ')' ';'
+    class GreenMethodRequirementSyntax final : public GreenNodeN<GreenMethodRequirementSyntax, 7> {
+    public:
+        static GreenRef<const GreenMethodRequirementSyntax> create(GreenRef<const GreenToken> kwFn,
+                                                                   GreenRef<const GreenNode> returnType,
+                                                                   GreenRef<const GreenNode> name,
+                                                                   GreenRef<const GreenToken> lparen,
+                                                                   GreenRef<const GreenNodeList> parameterTypes,
+                                                                   GreenRef<const GreenToken> rparen,
+                                                                   GreenRef<const GreenToken> semicolon,
+                                                                   std::vector<Diagnostic *> diagnostics = {}) {
+            return GreenCreationAccess::make<GreenMethodRequirementSyntax>(
+                std::array<GreenRef<const GreenNode>, 7>{
+                    std::move(kwFn), std::move(returnType), std::move(name), std::move(lparen), std::move(parameterTypes), std::move(rparen),
+                    std::move(semicolon)
+                },
+                std::move(diagnostics)
+            );
+        }
 
-		const GreenToken *kwFn() const { return static_cast<const GreenToken *>(slot(0)); }
-		const GreenNode *returnType() const { return slot(1); }
-		const GreenNode *name() const { return slot(2); }
-		const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(3)); }
-		const GreenNodeList *parameterTypes() const { return static_cast<const GreenNodeList *>(slot(4)); }
-		const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(5)); }
+        const GreenToken *kwFn() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenNode *returnType() const { return slot(1); }
+        const GreenNode *name() const { return slot(2); }
+        const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(3)); }
+        const GreenNodeList *parameterTypes() const { return static_cast<const GreenNodeList *>(slot(4)); }
+        const GreenToken *rparen() const { return static_cast<const GreenToken *>(slot(5)); }
+        const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(6)); }
 
-	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenMemberFunctionRequirementSyntax, 6)
-	};
+    private:
+        VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenMethodRequirementSyntax, 7)
+    };
 
 	// expression '.' ( IDENTIFIER templateArgs? )
 	class GreenMemberAccessExpressionSyntax final : public GreenNodeN<GreenMemberAccessExpressionSyntax, 3> {

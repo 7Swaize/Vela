@@ -318,6 +318,6 @@ namespace vela::parse {
         return std::invoke(std::forward<V>(visitor), static_cast<const SyntaxNode *>(this));
     }
     // clang-format on
-}
+} // namespace vela::parse
 
 #endif //VELA_SYNTAX_NODE_H

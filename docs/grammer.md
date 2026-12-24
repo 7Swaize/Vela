@@ -12,12 +12,14 @@ declaration    := structDecl | classDecl | funcDecl | varDecl
                  | conceptDecl | comptimeVarDecl
                  | namespaceDecl | usingDecl ;
 
-structDecl     := "struct" IDENTIFIER templateHead? whereClause? "{" member* "}" ;
-classDecl      := "class" IDENTIFIER templateHead? whereClause? "{" member* "}" ;
-funcDecl       := "fn" returnType IDENTIFIER templateParams? "(" parameters? ")" whereClause? block ;
+structDecl     := "struct" IDENTIFIER templateHead? constraintClause? "{" member* "}" ;
+classDecl      := "class" IDENTIFIER templateHead? constraintClause? "{" member* "}" ;
+funcDecl       := "fn" returnType IDENTIFIER templateParams? "(" parameters? ")" constraintClause? block ;
 varDecl        := type IDENTIFIER ( "=" expression )? ";" ;
 
-member         := field | funcDecl ;
+member         := field | funcDecl | ctorDecl | staticMember ;
+ctorDecl       := IDENTIFIER templateParams? "(" parameters? ")" constraintClause? block ;
+staticMember   := "static" ( varDecl | funcDecl ) ;
 field          := type IDENTIFIER ";" ;
 
 templateHead   := templateParams
@@ -35,7 +37,6 @@ namespaceName  := IDENTIFIER ( "::" IDENTIFIER )* ;
 ```
 
 
-
 ## Templates
 
 ```
@@ -46,25 +47,22 @@ templateParam  := typeVariable "..."? ( "=" templateArg )?
 templateArgs   := "<" templateArg ( "," templateArg )* ">" ;
 templateArg    := ( type | bitwise_or ) "..."? ;
 
-whereClause    := "where" "(" expression ")" ;
+constraintClause    := "where" "(" expression ")" ;
 ```
 
 
 ## Concepts
 
 ```
-conceptDecl    := "concept" IDENTIFIER templateParams refinement? conceptBody ;
+conceptDecl    := "concept" IDENTIFIER templateParams "=" expression ";" ;
 
-refinement     := ":" conceptRef ( "," conceptRef )* ;
-conceptRef     := IDENTIFIER templateArgs ;
+whereExpr      := "where" ( "(" parameters? ")" )? "{" requirement* "}" ;
 
-conceptBody    := "=>" expression ";"
-                 | "{" requirement* "}" ;
+requirement    := methodReq | typeReq | exprReq ;
+typeReq        := "$" scopedName ";" ;
 
-requirement    := requirementBody ";" ;
-requirementBody := "$" IDENTIFIER "." IDENTIFIER
-                 | "fn" returnType IDENTIFIER "." IDENTIFIER "(" typeList? ")"
-                 | expression ( "->" type )? ;
+methodReq      := "fn" returnType scopedName "(" typeList? ")" ";" ;
+exprReq        := expression ( "->" type )? ";" ;
 
 typeList       := type ( "," type )* ;
 ```
@@ -136,14 +134,29 @@ primary        := "true" | "false" | "null" | "this"
                  | INT | FLOAT | STRING
                  | scopedName
                  | "(" expression ")"
-                 | scopedName "{" fieldInits? "}"
-                 | "new" scopedName "{" fieldInits? "}"
-                 | "new" ( primitiveType | scopedName ) "[" expression "]"
+                 | objectCreation
+                 | arrayCreation
                  | foldExpr
                  | operatorRef
                  | packLiteral
-                 | comptimeMatch ;
+                 | comptimeMatch
+                 | whereExpr ;
 ```
+
+
+
+## Creation
+
+```
+objectCreation      := scopedName fieldInitializer
+                        | "new" scopedName "(" arguments? ")" fieldInitializer?
+                        | "new" scopedName fieldInitializer ;
+arrayCreation       := "new" ( primitiveType | scopedName ) "[" expression "]" arrayInitializer? ;
+ 
+fieldInitializer    := "{" fieldInits? "}" ;
+arrayInitializer    := "{" ( expression ( "," expression )* ","? )? "}" ;
+```
+
 
 
 ## Packs and Folds
@@ -170,10 +183,9 @@ range          := logic_or? ".." logic_or? ;
 ```
 returnType     := type | "void" ;
 type           := typeAtom ( "[" ( expression | range ) "]" )? ( "[" "]" )? ;
-typeAtom       := primitiveType | typeName | typeVariable ;
-typeName       := scopedName ( "." IDENTIFIER )* ;
+typeAtom       := primitiveType | scopedName | typeVariable ;
 scopedName     := IDENTIFIER templateArgs? ( "::" IDENTIFIER templateArgs? )* ;
-typeVariable   := typeName? "$" IDENTIFIER? templateArgs? ;
+typeVariable   := scopedName? "$" IDENTIFIER? templateArgs? ;
 primitiveType  := "int" | "float" | "bool" | "string" ;
 
 parameters     := parameter ( "," parameter )* ;
@@ -184,7 +196,6 @@ argument       := expression "..."? ;
 fieldInits     := fieldInit ( "," fieldInit )* ","? ;
 fieldInit      := IDENTIFIER "=" expression ; 
 ```
-
 
 
 ## Lexical Grammar
@@ -200,7 +211,7 @@ DIGIT          := "0" ... "9";
 KEYWORD        := "struct" | "class" | "fn" | "if" | "else"
                  | "for" | "while" | "return" | "true" | "false"
                  | "null" | "this" | "new" 
-                 | "void"
+                 | "void" | "static"
                  | "comptime" | "concept" | "where" | "in" | "match"
                  | "using" | "namespace"
                  | primitiveType ;
@@ -211,7 +222,6 @@ PUNCTUATION    := "(" | ")" | "{" | "}" | "[" | "]" | "," | ";" | "."
                  | "&&" | "||" | "==" | "!=" | "<=" | ">=" | "<<"
                  | "..." | ".." | "->" | "=>" | "$" | ":" | "::" | "?" ;
 ```
-
 
 
 ## Trivia

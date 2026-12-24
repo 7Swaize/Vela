@@ -26,6 +26,8 @@ namespace vela::lex {
     X(KwConcept, "concept")       \
     X(KwMatch, "match")           \
     X(KwOperator, "operator")     \
+    X(KwWhere, "where")           \
+    X(KwStatic, "static")         \
     X(KwUsing, "using")           \
     X(KwNamespace, "namespace")   \
     X(KwStruct, "struct")         \

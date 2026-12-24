@@ -24,6 +24,8 @@ namespace vela::parse {
     X(KwConceptToken)                          \
     X(KwMatchToken)                            \
     X(KwOperatorToken)                         \
+    X(KwWhereToken)                            \
+    X(KwStaticToken)                           \
     X(KwUsingToken)                            \
     X(KwNamespaceToken)                        \
     X(KwStructToken)                           \
@@ -90,6 +92,7 @@ namespace vela::parse {
     X(NamespaceDeclarationSyntax)              \
     X(ClassDeclarationSyntax)                  \
     X(StructDeclarationSyntax)                 \
+    X(ConstructorDeclarationSyntax)            \
     X(FieldDeclarationSyntax)                  \
     X(MethodDeclarationSyntax)                 \
     X(ParameterSyntax)                         \
@@ -123,9 +126,9 @@ namespace vela::parse {
     X(TemplateArgumentListSyntax)              \
     X(TemplateArgumentSyntax)                  \
     X(ConstraintClauseSyntax)                  \
+    X(WhereExpressionSyntax)                   \
     X(RequirementBlockSyntax)                  \
-    X(RequirementSyntax)                       \
-    X(ArrowExpressionClauseSyntax)             \
+    X(ExpressionRequirementSyntax)             \
     X(TemplateNameSyntax)                      \
     X(PackExpansionSyntax)                     \
     X(TypeVariableSyntax)                      \
@@ -140,7 +143,7 @@ namespace vela::parse {
     X(QualifiedNameSyntax)                     \
     X(PackIndexTypeSyntax)                     \
     X(AssociatedTypeRequirementSyntax)         \
-    X(MemberFunctionRequirementSyntax)         \
+    X(MethodRequirementSyntax)                 \
     X(RangeExpressionSyntax)                   \
     X(PackLiteralExpressionSyntax)             \
     X(ComptimeVariableDeclarationSyntax)       \

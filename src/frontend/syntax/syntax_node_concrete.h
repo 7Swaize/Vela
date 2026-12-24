@@ -145,17 +145,21 @@ namespace vela::parse {
         const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(2); }
     };
 
+    // scopedName initializer
+    // 'new' scopedName initializer
+    // 'new' scopedName '(' arguments? ')' initializer?
     class ObjectCreationExpressionSyntax final : public ExpressionSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(ObjectCreationExpressionSyntax, ExpressionSyntax);
 
-        const SyntaxToken *kwNew() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *kwNew() const { return getOptionalNode<SyntaxToken>(0); }
         const TypeSyntax *targetType() const { return getRequiredNode<TypeSyntax>(1); }
-        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(2); }
+        const SyntaxToken *lparen() const { return getOptionalNode<SyntaxToken>(2); }
         SeparatedSyntaxList<ExpressionSyntax> arguments() const {
             return SeparatedSyntaxList<ExpressionSyntax>(getOptionalNode<SeparatedListSyntax>(3));
         }
-        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(4); }
+        const SyntaxToken *rparen() const { return getOptionalNode<SyntaxToken>(4); }
+        const InitializerExpressionSyntax *initializer() const { return getOptionalNode<InitializerExpressionSyntax>(5); }
     };
 
     class ArrayCreationExpressionSyntax final : public ExpressionSyntax {
@@ -180,18 +184,16 @@ namespace vela::parse {
         const ExpressionSyntax *initializer() const { return getOptionalNode<ExpressionSyntax>(3); }
     };
 
+    // '{' item* '}' — also used for type and namespace bodies, so items may be statements or declarations
     class BlockSyntax final : public StatementSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(BlockSyntax, StatementSyntax);
 
         const SyntaxToken *lbrace() const { return getRequiredNode<SyntaxToken>(0); }
-        SyntaxList<StatementSyntax> statements() const {
-            return SyntaxList<StatementSyntax>(getOptionalNode<ListSyntax>(1));
+        SyntaxList<SyntaxNode> statements() const {
+            return SyntaxList<SyntaxNode>(getOptionalNode<ListSyntax>(1));
         }
-        SyntaxList<MemberDeclarationSyntax> declarations() const {
-            return SyntaxList<MemberDeclarationSyntax>(getOptionalNode<ListSyntax>(2));
-        }
-        const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(3); }
+        const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(2); }
     };
 
     class LocalDeclarationStatementSyntax final : public StatementSyntax {
@@ -263,20 +265,29 @@ namespace vela::parse {
         const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(2); }
     };
 
+    // type '...'? IDENTIFIER
     class ParameterSyntax final : public SyntaxNode {
     public:
         VELA_SYNTAX_NODE_CTOR(ParameterSyntax, SyntaxNode);
 
         const TypeSyntax *type() const { return getRequiredNode<TypeSyntax>(0); }
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *ellipsis() const { return getOptionalNode<SyntaxToken>(1); }
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(2); }
+
+        bool isPack() const { return ellipsis() != nullptr; }
     };
 
+    // type IDENTIFIER ';'
+    // 'static' type IDENTIFIER ( '=' expression )? ';'
     class FieldDeclarationSyntax final : public MemberDeclarationSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(FieldDeclarationSyntax, MemberDeclarationSyntax);
 
-        const VariableDeclarationSyntax *declaration() const { return getRequiredNode<VariableDeclarationSyntax>(0); }
-        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(1); }
+        const SyntaxToken *kwStatic() const { return getOptionalNode<SyntaxToken>(0); }
+        const VariableDeclarationSyntax *declaration() const { return getRequiredNode<VariableDeclarationSyntax>(1); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(2); }
+
+        bool isStatic() const { return kwStatic() != nullptr; }
     };
 
     // Every place that binds a type ('$T') holds a TypeVariableSyntax in its type slot. Value binders
@@ -312,7 +323,7 @@ namespace vela::parse {
         const TemplateArgumentListSyntax *argumentList() const { return getRequiredNode<TemplateArgumentListSyntax>(1); }
     };
 
-    // typeName? '$' IDENTIFIER? templateArgs? — e.g. $T, Number $T, $F<$, int>
+    // scopedName? '$' IDENTIFIER? templateArgs? — e.g. $T, Number $T, $F<$, int>
     class TypeVariableSyntax final : public TypeSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(TypeVariableSyntax, TypeSyntax);
@@ -370,27 +381,48 @@ namespace vela::parse {
         const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(3); }
     };
 
-    // 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' whereClause? block
+    // IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+    class ConstructorDeclarationSyntax final : public MemberDeclarationSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(ConstructorDeclarationSyntax, MemberDeclarationSyntax);
+
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(0); }
+        const TemplateParameterListSyntax *templateParameters() const {
+            return getOptionalNode<TemplateParameterListSyntax>(1);
+        }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(2); }
+        SeparatedSyntaxList<ParameterSyntax> parameters() const {
+            return SeparatedSyntaxList<ParameterSyntax>(getOptionalNode<SeparatedListSyntax>(3));
+        }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(4); }
+        const ConstraintClauseSyntax *constraint() const { return getOptionalNode<ConstraintClauseSyntax>(5); }
+        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(6); }
+    };
+
+    // 'static'? 'fn' returnType IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
     class MethodDeclarationSyntax final : public MemberDeclarationSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(MethodDeclarationSyntax, MemberDeclarationSyntax);
 
-        const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(0); }
-        const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(1); }
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(2); }
+        const SyntaxToken *kwStatic() const { return getOptionalNode<SyntaxToken>(0); }
+        const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(1); }
+        const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(2); }
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(3); }
         const TemplateParameterListSyntax *templateParameters() const {
-            return getOptionalNode<TemplateParameterListSyntax>(3);
+            return getOptionalNode<TemplateParameterListSyntax>(4);
         }
-        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(4); }
+        const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(5); }
         SeparatedSyntaxList<ParameterSyntax> parameters() const {
-            return SeparatedSyntaxList<ParameterSyntax>(getOptionalNode<SeparatedListSyntax>(5));
+            return SeparatedSyntaxList<ParameterSyntax>(getOptionalNode<SeparatedListSyntax>(6));
         }
-        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(6); }
-        const ConstraintClauseSyntax *constraint() const { return getOptionalNode<ConstraintClauseSyntax>(7); }
-        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(8); }
+        const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(7); }
+        const ConstraintClauseSyntax *constraint() const { return getOptionalNode<ConstraintClauseSyntax>(8); }
+        const BlockSyntax *block() const { return getRequiredNode<BlockSyntax>(9); }
+
+        bool isStatic() const { return kwStatic() != nullptr; }
     };
 
-    // ('class' | 'struct') IDENTIFIER templateHead? whereClause? '{' member* '}'
+    // ('class' | 'struct') IDENTIFIER templateHead? constraintClause? '{' member* '}'
     class TypeDeclarationSyntax : public MemberDeclarationSyntax {
     public:
         const SyntaxToken *kw() const { return getRequiredNode<SyntaxToken>(0); }
@@ -569,51 +601,47 @@ namespace vela::parse {
         const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(7); }
     };
 
-    // '=>' expression — the predicate form of a concept body
-    class ArrowExpressionClauseSyntax final : public SyntaxNode {
-    public:
-        VELA_SYNTAX_NODE_CTOR(ArrowExpressionClauseSyntax, SyntaxNode);
-
-        const SyntaxToken *arrow() const { return getRequiredNode<SyntaxToken>(0); }
-        const ExpressionSyntax *expression() const { return getRequiredNode<ExpressionSyntax>(1); }
+    // Base of the three requirement forms
+    class RequirementSyntax : public SyntaxNode {
+    protected:
+        VELA_SYNTAX_NODE_CTOR(RequirementSyntax, SyntaxNode);
     };
 
-    // '$' IDENTIFIER '.' IDENTIFIER — e.g. $C.Elem
-    class AssociatedTypeRequirementSyntax final : public SyntaxNode {
+    // expression ( '->' type )? ';'
+    class ExpressionRequirementSyntax final : public RequirementSyntax {
     public:
-        VELA_SYNTAX_NODE_CTOR(AssociatedTypeRequirementSyntax, SyntaxNode);
+        VELA_SYNTAX_NODE_CTOR(ExpressionRequirementSyntax, RequirementSyntax);
+
+        const ExpressionSyntax *expression() const { return getRequiredNode<ExpressionSyntax>(0); }
+        const SyntaxToken *arrow() const { return getOptionalNode<SyntaxToken>(1); }
+        const TypeSyntax *resultType() const { return getOptionalNode<TypeSyntax>(2); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(3); }
+    };
+
+    // '$' scopedName ';'
+    class AssociatedTypeRequirementSyntax final : public RequirementSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(AssociatedTypeRequirementSyntax, RequirementSyntax);
 
         const SyntaxToken *dollar() const { return getRequiredNode<SyntaxToken>(0); }
-        const QualifiedNameSyntax *name() const { return getRequiredNode<QualifiedNameSyntax>(1); }
+        const TypeSyntax *name() const { return getRequiredNode<TypeSyntax>(1); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(2); }
     };
 
-    // 'fn' returnType IDENTIFIER '.' IDENTIFIER '(' typeList? ')' — e.g. fn int C.len()
-    class MemberFunctionRequirementSyntax final : public SyntaxNode {
+    // 'fn' returnType scopedName '(' typeList? ')' ';'
+    class MethodRequirementSyntax final : public RequirementSyntax {
     public:
-        VELA_SYNTAX_NODE_CTOR(MemberFunctionRequirementSyntax, SyntaxNode);
+        VELA_SYNTAX_NODE_CTOR(MethodRequirementSyntax, RequirementSyntax);
 
         const SyntaxToken *kwFn() const { return getRequiredNode<SyntaxToken>(0); }
         const TypeSyntax *returnType() const { return getRequiredNode<TypeSyntax>(1); }
-        const QualifiedNameSyntax *name() const { return getRequiredNode<QualifiedNameSyntax>(2); }
+        const TypeSyntax *name() const { return getRequiredNode<TypeSyntax>(2); }
         const SyntaxToken *lparen() const { return getRequiredNode<SyntaxToken>(3); }
         SeparatedSyntaxList<TypeSyntax> parameterTypes() const {
             return SeparatedSyntaxList<TypeSyntax>(getOptionalNode<SeparatedListSyntax>(4));
         }
         const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(5); }
-    };
-
-    // ( STRING ':' )? requirementBody ( '->' type )? ';'
-    class RequirementSyntax final : public SyntaxNode {
-    public:
-        VELA_SYNTAX_NODE_CTOR(RequirementSyntax, SyntaxNode);
-
-        const SyntaxToken *label() const { return getOptionalNode<SyntaxToken>(0); }
-        const SyntaxToken *colon() const { return getOptionalNode<SyntaxToken>(1); }
-        // An ExpressionSyntax, an AssociatedTypeRequirementSyntax or a MemberFunctionRequirementSyntax.
-        const SyntaxNode *body() const { return getRequiredNode<SyntaxNode>(2); }
-        const SyntaxToken *arrow() const { return getOptionalNode<SyntaxToken>(3); }
-        const TypeSyntax *resultType() const { return getOptionalNode<TypeSyntax>(4); }
-        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(5); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(6); }
     };
 
     // '{' requirement* '}'
@@ -628,7 +656,21 @@ namespace vela::parse {
         const SyntaxToken *rbrace() const { return getRequiredNode<SyntaxToken>(2); }
     };
 
-    // 'concept' IDENTIFIER templateParams ( ':' conceptRef ( ',' conceptRef )* )? ( '=>' expression ';' | requirementBlock )
+    // 'where' ( '(' parameters? ')' )? requirementBlock
+    class WhereExpressionSyntax final : public ExpressionSyntax {
+    public:
+        VELA_SYNTAX_NODE_CTOR(WhereExpressionSyntax, ExpressionSyntax);
+
+        const SyntaxToken *kwWhere() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *lparen() const { return getOptionalNode<SyntaxToken>(1); }
+        SeparatedSyntaxList<ParameterSyntax> parameters() const {
+            return SeparatedSyntaxList<ParameterSyntax>(getOptionalNode<SeparatedListSyntax>(2));
+        }
+        const SyntaxToken *rparen() const { return getOptionalNode<SyntaxToken>(3); }
+        const RequirementBlockSyntax *requirementBlock() const { return getRequiredNode<RequirementBlockSyntax>(4); }
+    };
+
+    // 'concept' IDENTIFIER templateParams '=' expression ';'
     class ConceptDeclarationSyntax final : public MemberDeclarationSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(ConceptDeclarationSyntax, MemberDeclarationSyntax);
@@ -636,14 +678,9 @@ namespace vela::parse {
         const SyntaxToken *kwConcept() const { return getRequiredNode<SyntaxToken>(0); }
         const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(1); }
         const TemplateParameterListSyntax *templateParameters() const { return getRequiredNode<TemplateParameterListSyntax>(2); }
-        const SyntaxToken *colon() const { return getOptionalNode<SyntaxToken>(3); }
-        SeparatedSyntaxList<TemplateNameSyntax> refinements() const {
-            return SeparatedSyntaxList<TemplateNameSyntax>(getOptionalNode<SeparatedListSyntax>(4));
-        }
-        // A RequirementBlockSyntax or an ArrowExpressionClauseSyntax.
-        const SyntaxNode *body() const { return getRequiredNode<SyntaxNode>(5); }
-        // Present only for the arrow form.
-        const SyntaxToken *semicolon() const { return getOptionalNode<SyntaxToken>(6); }
+        const SyntaxToken *assign() const { return getRequiredNode<SyntaxToken>(3); }
+        const ExpressionSyntax *expression() const { return getRequiredNode<ExpressionSyntax>(4); }
+        const SyntaxToken *semicolon() const { return getRequiredNode<SyntaxToken>(5); }
     };
 
     // 'comptime' ( typeVariable '...'? | type '...'? IDENTIFIER ) '=' expression ';'
@@ -737,7 +774,7 @@ namespace vela::parse {
     public:
         VELA_SYNTAX_NODE_CTOR(UndefinedSyntax, SyntaxNode);
     };
-}
+} // namespace vela::parse
 
 #undef VELA_SYNTAX_NODE_CTOR
 
