@@ -31,18 +31,17 @@ namespace vela::parse {
         template <typename T, typename... Children>
             requires (std::convertible_to<Children, GreenRef<const GreenNode>> && ...) &&
                 std::is_base_of_v<GreenNodeN<T, sizeof...(Children)>, T> &&
-                GreenNodeSupportsFactory<T, std::array<GreenRef<const GreenNode>, sizeof...(Children)>>
+                GreenNodeSupportsFactory<T, Children...>
         GreenRef<const T> make(Children &&...children) const {
             constexpr NodeKind kind = GreenKindOf<T>::value;
             const auto build = [&] -> GreenRef<const T> {
-                return T::make(std::forward<Children>(children)...);
+                return T::create(std::forward<Children>(children)...);
             };
 
             if constexpr (sizeof...(Children) > kMaxChildrenForCacheEligibility) {
                 return build();
             } else {
                 std::array<const GreenNode *, sizeof...(Children)> kids = { children.get()... };
-
                 return getOrCreate<T>(kind, build, kids);
             }
         }
