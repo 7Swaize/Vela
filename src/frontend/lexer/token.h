@@ -32,6 +32,7 @@ namespace vela::lex {
     X(KwNamespace, "namespace")   \
     X(KwStruct, "struct")         \
     X(KwClass, "class")           \
+    X(KwCtor, "ctor")             \
     X(KwFn, "fn")                 \
     X(KwIf, "if")                 \
     X(KwElse, "else")             \
