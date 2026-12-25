@@ -1237,18 +1237,18 @@ namespace vela::parse {
     // closeToken is set for '[]', '[]=' and '()'. assign is set only for '[]='.
     class GreenOperatorNameSyntax final : public GreenNodeN<GreenOperatorNameSyntax, 4> {
     public:
-        static GreenRef<const GreenOperatorNameSyntax> create(GreenRef<const GreenToken> kwOperator,
+        static GreenRef<const GreenOperatorNameSyntax> create(GreenRef<const GreenToken> kw,
                                                               GreenRef<const GreenToken> op,
                                                               GreenRef<const GreenToken> closeToken,
                                                               GreenRef<const GreenToken> assign,
                                                               std::vector<Diagnostic *> diagnostics = {}) {
             return GreenCreationAccess::make<GreenOperatorNameSyntax>(
-                std::array<GreenRef<const GreenNode>, 4>{ std::move(kwOperator), std::move(op), std::move(closeToken), std::move(assign) },
+                std::array<GreenRef<const GreenNode>, 4>{ std::move(kw), std::move(op), std::move(closeToken), std::move(assign) },
                 std::move(diagnostics)
             );
         }
 
-        const GreenToken *kwOperator() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
         const GreenToken *op() const { return static_cast<const GreenToken *>(slot(1)); }
         const GreenToken *closeToken() const { return static_cast<const GreenToken *>(slot(2)); }
         const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(3)); }
