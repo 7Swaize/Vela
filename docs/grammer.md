@@ -20,8 +20,8 @@ operatorName   := "operator" overloadableOp ;
 overloadableOp := binaryOp | "!" | "~" | "[" "]" "="? | "(" ")" ;
 varDecl        := type IDENTIFIER ( "=" expression )? ";" ;
 
-member         := field | funcDecl | ctorDecl | staticMember ;
-ctorDecl       := IDENTIFIER templateParams? "(" parameters? ")" constraintClause? block ;
+member         := classDecl | structDecl | funcDecl | ctorDecl | field | staticMember ;
+ctorDecl       := "ctor" templateParams? "(" parameters? ")" constraintClause? block ;
 staticMember   := "static" ( varDecl | funcDecl ) ;
 field          := type IDENTIFIER ";" ;
 
@@ -211,7 +211,7 @@ IDENTIFIER     := ( ALPHA ( ALPHA | DIGIT )* ) - KEYWORD;
 ALPHA          := "a" ... "z" | "A" ... "Z" | "_" ;
 DIGIT          := "0" ... "9";
 
-KEYWORD        := "struct" | "class" | "fn" | "if" | "else"
+KEYWORD        := "struct" | "class" | "ctor" | "fn" | "if" | "else"
                  | "for" | "while" | "return" | "true" | "false"
                  | "null" | "this" | "new" 
                  | "void" | "static" | "operator"

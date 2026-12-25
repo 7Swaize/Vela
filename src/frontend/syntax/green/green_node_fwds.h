@@ -30,6 +30,7 @@ namespace vela::parse {
     X(KwNamespaceToken)                        \
     X(KwStructToken)                           \
     X(KwClassToken)                            \
+    X(KwCtorToken)                             \
     X(KwFnToken)                               \
     X(KwIfToken)                               \
     X(KwElseToken)                             \

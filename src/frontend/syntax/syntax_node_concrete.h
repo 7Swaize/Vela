@@ -381,12 +381,12 @@ namespace vela::parse {
         const SyntaxToken *rparen() const { return getRequiredNode<SyntaxToken>(3); }
     };
 
-    // IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+    // "ctor" templateParams? '(' parameters? ')' constraintClause? block
     class ConstructorDeclarationSyntax final : public MemberDeclarationSyntax {
     public:
         VELA_SYNTAX_NODE_CTOR(ConstructorDeclarationSyntax, MemberDeclarationSyntax);
 
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(0); }
+        const SyntaxToken *kw() const { return getRequiredNode<SyntaxToken>(0); }
         const TemplateParameterListSyntax *templateParameters() const {
             return getOptionalNode<TemplateParameterListSyntax>(1);
         }

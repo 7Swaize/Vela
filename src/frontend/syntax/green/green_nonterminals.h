@@ -128,10 +128,10 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenStructDeclarationSyntax, 5)
 	};
 
-    // IDENTIFIER templateParams? '(' parameters? ')' constraintClause? block
+    // "ctor" templateParams? '(' parameters? ')' constraintClause? block
     class GreenConstructorDeclarationSyntax final : public GreenNodeN<GreenConstructorDeclarationSyntax, 7> {
     public:
-        static GreenRef<const GreenConstructorDeclarationSyntax> create(GreenRef<const GreenToken> identifier,
+        static GreenRef<const GreenConstructorDeclarationSyntax> create(GreenRef<const GreenToken> kw,
                                                                         GreenRef<const GreenNode> templateParams,
                                                                         GreenRef<const GreenToken> lparen,
                                                                         GreenRef<const GreenNodeList> parameters,
@@ -141,14 +141,14 @@ namespace vela::parse {
                                                                         std::vector<Diagnostic *> diagnostics = {}) {
             return GreenCreationAccess::make<GreenConstructorDeclarationSyntax>(
                 std::array<GreenRef<const GreenNode>, 7>{
-                    std::move(identifier), std::move(templateParams), std::move(lparen), std::move(parameters),
+                    std::move(kw), std::move(templateParams), std::move(lparen), std::move(parameters),
                     std::move(rparen), std::move(constraint), std::move(block)
                 },
                 std::move(diagnostics)
             );
         }
 
-        const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(0)); }
+        const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
         const GreenNode *templateParams() const { return slot(1); }
         const GreenToken *lparen() const { return static_cast<const GreenToken *>(slot(2)); }
         const GreenNodeList *parameters() const { return static_cast<const GreenNodeList *>(slot(3)); }
