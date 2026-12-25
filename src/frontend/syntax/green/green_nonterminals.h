@@ -241,26 +241,31 @@ namespace vela::parse {
 		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenParameterSyntax, 3)
 	};
 
-	class GreenVariableDeclarationSyntax final : public GreenNodeN<GreenVariableDeclarationSyntax, 4> {
+	class GreenVariableDeclarationSyntax final : public GreenNodeN<GreenVariableDeclarationSyntax, 5> {
 	public:
 		static GreenRef<const GreenVariableDeclarationSyntax> create(GreenRef<const GreenNode> type,
+		                                                             GreenRef<const GreenToken> ellipsis,
 		                                                             GreenRef<const GreenToken> identifier,
 		                                                             GreenRef<const GreenToken> assign,
 		                                                             GreenRef<const GreenNode> initializer,
 		                                                             std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenVariableDeclarationSyntax>(
-				std::array<GreenRef<const GreenNode>, 4>{ std::move(type), std::move(identifier), std::move(assign), std::move(initializer) },
+				std::array<GreenRef<const GreenNode>, 5>{
+				    std::move(type), std::move(ellipsis), std::move(identifier),
+				    std::move(assign), std::move(initializer)
+				},
 				std::move(diagnostics)
 			);
 		}
 
 		const GreenNode *type() const { return slot(0); }
-		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
-		const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(2)); }
-		const GreenNode *initializer() const { return slot(3); }
+	    const GreenToken *ellipsis() const { return static_cast<const GreenToken *>(slot(1)); }
+		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(2)); }
+		const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(3)); }
+		const GreenNode *initializer() const { return slot(4); }
 
 	private:
-		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenVariableDeclarationSyntax, 4)
+		VELA_GREEN_NODE_CTOR_AND_FRIENDS(GreenVariableDeclarationSyntax, 5)
 	};
 
 	class GreenPredefinedTypeSyntax final : public GreenNodeN<GreenPredefinedTypeSyntax, 1> {

@@ -179,9 +179,12 @@ namespace vela::parse {
         VELA_SYNTAX_NODE_CTOR(VariableDeclarationSyntax, SyntaxNode);
 
         const TypeSyntax *type() const { return getRequiredNode<TypeSyntax>(0); }
-        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(1); }
-        const SyntaxToken *assignmentToken() const { return getOptionalNode<SyntaxToken>(2); }
-        const ExpressionSyntax *initializer() const { return getOptionalNode<ExpressionSyntax>(3); }
+        const SyntaxToken *ellipsis() const { return getOptionalNode<SyntaxToken>(1); }
+        const SyntaxToken *identifier() const { return getRequiredNode<SyntaxToken>(2); }
+        const SyntaxToken *assignmentToken() const { return getOptionalNode<SyntaxToken>(3); }
+        const ExpressionSyntax *initializer() const { return getOptionalNode<ExpressionSyntax>(4); }
+
+        bool isPack() const { return ellipsis() != nullptr; }
     };
 
     // '{' item* '}' — also used for type and namespace bodies, so items may be statements or declarations

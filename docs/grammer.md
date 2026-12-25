@@ -23,7 +23,7 @@ varDecl        := type IDENTIFIER ( "=" expression )? ";" ;
 member         := classDecl | structDecl | funcDecl | ctorDecl | field | staticMember | comptimeVarDecl ;
 ctorDecl       := "ctor" templateParams? "(" parameters? ")" constraintClause? block ;
 staticMember   := "static" ( varDecl | funcDecl ) ;
-field          := type IDENTIFIER ";" ;
+field          := type "..."? IDENTIFIER ";" ;
 
 templateHead   := templateParams
                  | templateArgs ;
