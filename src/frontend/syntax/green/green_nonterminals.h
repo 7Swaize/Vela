@@ -961,14 +961,14 @@ namespace vela::parse {
 	public:
 		static GreenRef<const GreenConceptDeclarationSyntax> create(GreenRef<const GreenToken> kw,
 		                                                            GreenRef<const GreenToken> identifier,
-		                                                            GreenRef<const GreenNode> templateParameters,
+		                                                            GreenRef<const GreenNode> templateParams,
 		                                                            GreenRef<const GreenToken> assign,
 		                                                            GreenRef<const GreenNode> expression,
 		                                                            GreenRef<const GreenToken> semicolon,
 		                                                            std::vector<Diagnostic *> diagnostics = {}) {
 			return GreenCreationAccess::make<GreenConceptDeclarationSyntax>(
 				std::array<GreenRef<const GreenNode>, 6>{
-					std::move(kw), std::move(identifier), std::move(templateParameters), std::move(assign),
+					std::move(kw), std::move(identifier), std::move(templateParams), std::move(assign),
 					std::move(expression), std::move(semicolon)
 				},
 				std::move(diagnostics)
@@ -977,7 +977,7 @@ namespace vela::parse {
 
 		const GreenToken *kw() const { return static_cast<const GreenToken *>(slot(0)); }
 		const GreenToken *identifier() const { return static_cast<const GreenToken *>(slot(1)); }
-		const GreenNode *templateParameters() const { return slot(2); }
+		const GreenNode *templateParams() const { return slot(2); }
 		const GreenToken *assign() const { return static_cast<const GreenToken *>(slot(3)); }
 		const GreenNode *expression() const { return slot(4); }
 		const GreenToken *semicolon() const { return static_cast<const GreenToken *>(slot(5)); }
